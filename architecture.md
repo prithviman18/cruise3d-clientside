@@ -2,324 +2,410 @@
 
 This document describes how to bootstrap, structure, and build the **Cruise3D** frontend from scratch, so it plugs cleanly into the existing **.NET 10 / PostgreSQL** backend described in `project_documentation.md`.
 
-**Stack chosen:** React 18 + TypeScript + Vite + Tailwind CSS + React Router + TanStack Query + Axios + Zustand + React Hook Form + Zod.
+**Stack chosen:** React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router v7 + TanStack Query + Axios + Zustand + React Hook Form + Zod.
 
 > Why this stack: Vite gives near-instant HMR and a simpler config than CRA/Next for a pure SPA consuming a REST API. TanStack Query removes the need for manual loading/error/caching state for every API call (maps 1:1 to the backend's `ApiResponse<T>` wrapper). Zustand handles small global state (auth user, cart count) without Redux boilerplate. If you later need SSR/SEO (e.g. product pages indexed by Google), this can be migrated to Next.js — the `features/` structure below ports over largely unchanged.
 
 ---
 
-## 1. Prerequisites
+## 0. Data Flow Overview
 
-- Node.js 20 LTS or newer (`node -v`)
-- npm 10+ (ships with Node) or pnpm/yarn if preferred
-- The Cruise3D backend running locally (default assumed at `https://localhost:5001` or whatever port your `launchSettings.json` uses)
-- Git
+The frontend follows a simple feature-driven flow:
 
----
+1. A page or component calls a feature hook, such as `useLogin()` or `useRegister()`.
+2. The hook calls the feature `api.ts` module.
+3. `api.ts` uses the shared `axiosClient`.
+4. `axiosClient` attaches the bearer token automatically and unwraps the backend `ApiResponse<T>` envelope.
+5. The hook updates Zustand or local React state.
+6. The page renders the returned data or error state.
 
-## 2. Project Bootstrap (from scratch)
+Practical mapping:
 
-```bash
-# 1. Scaffold with Vite's React + TypeScript template
-npm create vite@latest cruise3d-frontend -- --template react-ts
-cd cruise3d-frontend
+- `api.ts` talks to the backend.
+- `hooks/` holds reusable React logic.
+- `pages/` stays thin and mostly composes UI.
+- `components/` stays presentational.
 
-# 2. Install base dependencies
-npm install
-
-# 3. Install runtime dependencies
-npm install axios react-router-dom @tanstack/react-query zustand \
-  react-hook-form zod @hookform/resolvers clsx
-
-# 4. Install Tailwind CSS (v4 uses the new Vite plugin — no separate postcss/autoprefixer setup needed)
-npm install tailwindcss @tailwindcss/vite
-
-# 5. Install dev/quality tooling
-npm install -D eslint prettier eslint-config-prettier eslint-plugin-react-hooks \
-  eslint-plugin-react-refresh @types/node
-```
-
-### 2.1 Wire up Tailwind in Vite config
-
-`vite.config.ts`:
-```ts
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import path from 'path'
-
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      // Forward /api calls to the backend during dev to avoid CORS pain
-      '/api': {
-        target: 'https://localhost:5001',
-        changeOrigin: true,
-        secure: false,
-      },
-    },
-  },
-})
-```
-
-### 2.2 Global CSS entry
-
-`src/index.css`:
-```css
-@import "tailwindcss";
-
-/* Design tokens (extend as needed) */
-@theme {
-  --color-brand: #1d4ed8;
-  --color-brand-dark: #1e3a8a;
-  --font-sans: "Inter", ui-sans-serif, system-ui;
-}
-```
-
-### 2.3 TypeScript path aliases
-
-`tsconfig.json` (add under `compilerOptions`):
-```json
-{
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["src/*"]
-    }
-  }
-}
-```
+This is why the auth feature now uses the real API flow, while most catalog/admin screens can still render mock UI until you choose to convert them.
 
 ---
 
-## 3. Startup / Build Commands
+## 1. Kinetic Precision Design System
 
-| Command | Purpose |
+The Cruise3D interface is engineered around the **Kinetic Precision** design system, designed to evoke high-fidelity additive craftsmanship and surgical technological sophistication.
+
+### 1.1 Color Tokens
+- **Background & Base Surface:** `#f7f9fb` (Slate 50 feel)
+- **Primary Action:** `#004ac6` (Primary Blue) / `#2563eb` (Container Blue)
+- **High-Contrast Secondary:** `#565e74` / `#191c1e` (Deep Slate 900)
+- **Accent & Data Highlights:** `#005e6e` (Cyan / Tertiary)
+- **Card & Elevated Surfaces:** `#ffffff` (`surface-container-lowest`)
+- **Neutral Image Backdrop:** `#f2f4f6` (`surface-container-low` / Slate 50)
+
+### 1.2 Elevation & Depth
+- **Ambient Floating Shadow:** `0 4px 20px rgba(0,0,0,0.04)` (avoids muddy traditional drop shadows)
+- **Hover Micro-Interaction:** Lift metaphor (`hover:scale-[1.02] hover:shadow-[0_12px_32px_rgba(0,74,198,0.08)]`)
+
+### 1.3 Radii & Shape Language
+- **Large Container Radii:** 16px (`rounded-2xl` / `rounded-xl`)
+- **Interactive Elements & Cards:** 16px radius matching primary containers
+- **Inputs, Chips & Badges:** 8px radius (`rounded-md` / `rounded-lg`)
+
+### 1.4 Typography
+- **Font Family:** `Inter, ui-sans-serif, system-ui, sans-serif`
+- **Headings:** Tight tracking, bold/extrabold weights, clear display hierarchy
+- **Blueprint Chips & Labels:** Small uppercase styling (`Label-sm`, `text-[11px] font-semibold uppercase tracking-wider`)
+
+---
+
+## 2. Completed implementations (snapshot: 2026-07-28)
+
+The following files and modules were implemented and verified in the repository during the current work session. This is a living snapshot — add to it as more pieces are finished.
+
+- Layout & Pages
+  - `src/components/layout/Header.tsx` — responsive header with brand (Cruise3D), primary navigation, cart and user icons, CTA "Shop" button, and a mobile menu toggle with an expanded menu.
+  - `src/components/layout/Footer.tsx` — footer with links and branding text.
+  - `src/components/layout/MainLayout.tsx` — application shell that mounts `<Header />`, a `<main>` with `<Outlet />` for route children, and `<Footer />`.
+  - `src/pages/HomePage.tsx` — landing/hero page implemented from the provided design: hero section, trust badges, featured product grid, process steps, and newsletter subscription section.
+  - `src/app/router/AppRouter.tsx` — router updated to mount `MainLayout` as the layout root and wire the index route to `HomePage`.
+
+- Styling & Tooling
+  - `tailwind.config.ts` — project Tailwind configuration with the project's color tokens, radii, spacing, and font family set in `theme.extend` (file added to the repo).
+  - `src/index.css` — simplified CSS compatible with Tailwind: includes font settings, `.material-symbols-outlined` tuning, and `.hero-gradient`. Previous invalid `@theme` block was removed to avoid build-time Tailwind errors.
+  - `index.html` — fonts and Material Symbols links were added to support Inter and the icon font.
+
+- TypeScript / Project configuration
+  - `tsconfig.app.json` — updated to include `"ignoreDeprecations": "6.0"` to silence the TypeScript 7 deprecation warning about `baseUrl` while preserving `paths` aliases (`@/* -> src/*`).
+
+- API integration layer
+  - `src/api/axiosClient.ts` — shared Axios client with token attachment, `401` handling, and backend response unwrapping.
+  - `src/types/api.ts` — shared API response types.
+  - `src/features/*/api.ts` — typed backend endpoint modules for auth, products, categories, cart, orders, admin, profile, newsletter, and testimonials.
+  - `src/features/auth/hooks/useLogin.ts` and `src/features/auth/hooks/useRegister.ts` — feature hooks that call the API and update auth state.
+
+- Notes / Known issues
+  - A global `C:\.postcssrc.json` was discovered on the machine referencing `@tailwindcss/postcss`. That causes Vite's PostCSS loading to search the root and fail if the plugin isn't installed in the project. Options to resolve locally:
+    - Install the missing plugin as a devDependency: `npm install -D @tailwindcss/postcss` (preferred when using the global file), or
+    - Remove / rename the global `C:\.postcssrc.json` so the project's normal PostCSS/Tailwind flow is used, or
+    - Create a local PostCSS config in the project (`.postcssrc.json` or `postcss.config.cjs`) matching your plugin choices.
+
+- Quick validation commands (run locally)
+  - `npm run dev` — start Vite dev server (http://localhost:5173)
+  - `npm run build` — runs `tsc -b` then `vite build` (type-check + production build). If you see a PostCSS plugin error, follow the note above to resolve the missing plugin.
+
+
+## 3. Implemented Base UI Components (`src/components/ui/`)
+
+| Component | File | Key Features |
+| :--- | :--- | :--- |
+| **`Spinner`** | `src/components/ui/Spinner.tsx` | SVG spinning loader with size scales (`sm`, `md`, `lg`, `xl`) and color variants (`primary`, `secondary`, `white`, `gray`). |
+| **`Button`** | `src/components/ui/Button.tsx` | Variants (`primary`, `secondary`, `outline`, `ghost`, `danger`), size scales (`sm`, `md`, `lg`), integrated `Spinner` loading state, Material Symbol icons, ref forwarding. |
+| **`Input`** | `src/components/ui/Input.tsx` | Labels, error validation styling, helper text, left/right Material Symbol icons, accessibility attributes (`aria-describedby`), ref forwarding. |
+| **`Modal`** | `src/components/ui/Modal.tsx` | React Portals (`createPortal`), backdrop blur, body scroll-lock (`overflow: hidden`), Escape key closing, click-outside backdrop dismiss, entrance animations. |
+| **`Pagination`** | `src/components/ui/Pagination.tsx` | Dynamic page range computation, custom `siblingCount`, ellipsis (`...`) rendering, previous/next bounds checking, accessible navigation roles. |
+| **`UIDemo`** | `src/pages/UIDemo.tsx` | Interactive showcase page at `/ui-demo` testing all base component states. |
+
+---
+
+## 3. Implemented Product Feature (`src/features/products/`)
+
+| File / Component | Purpose & Implementation Details |
 | :--- | :--- |
-| `npm run dev` | Start Vite dev server (default `http://localhost:5173`), with API proxy to backend |
-| `npm run build` | Type-check + produce optimized production build in `dist/` |
-| `npm run preview` | Serve the production build locally to sanity-check before deploy |
-| `npm run lint` | Run ESLint across the project |
-| `npm run format` | Run Prettier (add this script — see below) |
-
-`package.json` scripts block:
-```json
-{
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
-    "lint": "eslint . --ext ts,tsx",
-    "format": "prettier --write ."
-  }
-}
-```
+| **`types.ts`** | Defines `Product`, `ProductFilterState`, and sort types using strict TypeScript `export type` conventions. |
+| **`mockData.ts`** | Sample data for 3D printed objects (Titanium Kinetic Sculptures, Voronoi Vases, SLA Architectural Pavilions) with technical specs, materials, and technologies. |
+| **`ProductCard.tsx`** | Product card with 16px radius, ambient shadow (`0 4px 20px rgba(0,0,0,0.04)`), hover scaling (`1.02`), neutral image backdrop, tech badges, wishlist toggle, and quick view trigger. |
+| **`ProductGrid.tsx`** | Responsive 12-column grid layout (1 col mobile, 2 col tablet, 3-4 col desktop) with empty search results fallback and loading spinner support. |
+| **`ProductFilters.tsx`** | Filter controls for Category tabs, Material Grade checkboxes, Manufacturing Tech (DMLS, SLS, SLA), Min/Max price ranges, and In-Stock toggles. |
+| **`ProductListPage.tsx`** | Mounted at `/products`. Hero banner, search bar toolbar, sort dropdown, filter drawer/sidebar, Quick View modal (`Modal`), toast notifications, and pagination. |
+| **`ColorSwatchPicker.tsx`**| Material finish selector with active highlight rings, tooltips, and finish labels. |
+| **`ProductGallery.tsx`** | Product preview gallery with Slate 50 neutral backdrop, hover zoom effect, technology badge overlay, next/previous buttons, and thumbnail row selector. |
+| **`ProductDetailPage.tsx`**| Mounted at `/products/:productId`. Breadcrumbs, 2-column hero, quantity counter, Add to Cart action, trust badges, tabbed specs/overview/reviews, and related products grid. |
 
 ---
 
-## 4. Folder Structure
+## 4. Implemented Cart Feature (`src/features/cart/`)
 
-The structure is **feature-based** (a.k.a. "vertical slice"), mirroring the backend's domain areas (`auth`, `products`, `cart`, `orders`, `categories`, `admin`) rather than a flat `components/`, `pages/`, `hooks/` split. This keeps everything related to one domain co-located, which scales much better once the app grows past a handful of screens — and maps cleanly to how the backend controllers are organized, so cross-referencing API behavior while building the UI is straightforward.
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `CartItem` and `CartSummaryData` interfaces. |
+| **`useCartStore.ts`** | Zustand store with persist middleware managing cart state (items, isOpen), actions (addItem, removeItem, updateQuantity, clearCart), and computed totals. |
+| **`CartItemRow.tsx`** | Table row component with product thumbnail, title, material/color finish, unit price, quantity stepper (`- 1 +`), line total, and remove button. |
+| **`CartSummaryCard.tsx`** | Sidebar card displaying Subtotal, Shipping (free over $150), Tax (5%), Total, and Checkout CTA button. |
+| **`CartDrawer.tsx`** | Slide-over drawer for quick cart inspection from header, with item list, quantity controls, and mini summary. |
+| **`CartPage.tsx`** | Mounted at `/cart`. Full shopping cart page with 2-column layout: Cart Items Table + Continue Shopping link + Cart Summary Card. |
+
+---
+
+## 5. Implemented Orders & Checkout Feature (`src/features/orders/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `BillingAddress`, `ShippingAddress`, `PaymentMethod`, `OrderStatus`, `Order`, `OrderItem` types, plus status labels/colors/timeline constants. |
+| **`CheckoutStepper.tsx`** | 5-step progress indicator (Billing Address → Shipping Address → Order Summary → Payment → Confirmation) with desktop/mobile responsive views. |
+| **`CheckoutPage.tsx`** | Mounted at `/checkout`. Multi-step checkout flow with address forms, "Same as billing" checkbox, payment method selector (Credit Card, UPI, COD), order summary sidebar, and validation. |
+| **`OrderDetailPage.tsx`** | Mounted at `/orders/:orderId`. Order details page with status timeline (Placed → Processing → Printing → Shipped → Delivered), shipping address, payment method, order items table, and order summary. |
+
+---
+
+## 6. Implemented Auth Feature (`src/features/auth/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `User`, `LoginCredentials`, `RegisterData`, `AuthResponse` interfaces. |
+| **`authStore.ts`** | Zustand store with persist middleware for authentication state (user, token, isAuthenticated), actions (login, logout, updateUser), and mock login function. |
+| **`authSchemas.ts`** | Zod validation schemas for login (`loginSchema`) and registration (`registerSchema`) with field validation and password matching. |
+| **`LoginPage.tsx`** | Mounted at `/login`. Login form with email/password, remember me checkbox, social login buttons (Google, GitHub), forgot password link, and validation. |
+| **`RegisterPage.tsx`** | Mounted at `/register`. Registration form with first/last name, email, phone, password, confirm password, terms checkbox, and validation. |
+
+---
+
+## 7. Implemented Profile Feature (`src/features/profile/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `Profile`, `Address`, `ProfileState` interfaces. |
+| **`UserProfilePage.tsx`** | Mounted at `/profile`. Full profile page with sidebar navigation: Account (editable profile), Orders (recent orders list), Addresses (saved addresses), Settings (notifications, security, danger zone). |
+
+---
+
+## 8. Implemented Wishlist Feature (`src/features/wishlist/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `WishlistItem` interface with product reference and added date. |
+| **`useWishlist.ts`** | Zustand store for wishlist state with add/remove/toggle actions. |
+| **`WishlistItemRow.tsx`** | Table row component for wishlist items with product details and remove action. |
+| **`WishlistPage.tsx`** | Mounted at `/wishlist`. Wishlist page displaying saved items with move to cart action. |
+
+---
+
+## 9. Implemented Testimonials Feature (`src/features/testimonials/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `Testimonial` interface with author, rating, content, date. |
+| **`TestimonialCard.tsx`** | Card component for displaying testimonials with star rating. |
+| **`TestimonialsPage.tsx`** | Mounted at `/testimonials`. Page showing customer testimonials and reviews. |
+
+---
+
+## 10. Implemented Categories Feature (`src/features/categories/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `Category` interface with id, name, slug, description, image. |
+| **`CategoryNav.tsx`** | Navigation component for category links. |
+| **`useCategories.ts`** | Hook for fetching and managing categories. |
+
+---
+
+## 11. Implemented Reviews Feature (`src/features/reviews/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `Review` interface with rating, comment, author, date. |
+| **`ReviewList.tsx`** | Component for displaying a list of reviews with ratings. |
+| **`ReviewForm.tsx`** | Form component for submitting new reviews with star rating selector. |
+| **`useProductReviews.ts`** | Hook for fetching product reviews. |
+| **`useSubmitReview.ts`** | Hook for submitting a new review. |
+
+---
+
+## 12. Implemented Admin Feature (`src/features/admin/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines admin types: `DashboardStats`, `LowStockProduct`. |
+| **`StatsCard.tsx`** | Dashboard statistics card with icon, value, label, and trend indicator. |
+| **`LowStockTable.tsx`** | Table showing products with low inventory. |
+| **`ProductForm.tsx`** | Form for creating/editing products with validation. |
+| **`OrderStatusUpdater.tsx`** | Component for updating order status in admin panel. |
+| **`CategoryForm.tsx`** | Form for creating/editing categories. |
+| **`AdminDashboardPage.tsx`** | Mounted at `/admin`. Dashboard with stats, low stock alerts, recent orders. |
+| **`AdminProductsPage.tsx`** | Mounted at `/admin/products`. Product management with CRUD operations. |
+| **`AdminOrdersPage.tsx`** | Mounted at `/admin/orders`. Order management with status updates. |
+| **`AdminCategoriesPage.tsx`** | Mounted at `/admin/categories`. Category management. |
+| **`AdminTestimonialsPage.tsx`** | Mounted at `/admin/testimonials`. Testimonial management. |
+
+---
+
+## 13. Implemented Customers Feature (`src/features/customers/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `Customer` interface. |
+| **`CustomersTable.tsx`** | Table component for displaying customer list. |
+| **`AdminCustomersPage.tsx`** | Mounted at `/admin/customers`. Customer management page. |
+
+---
+
+## 14. Implemented Newsletter Feature (`src/features/newsletter/`)
+
+| File / Component | Purpose & Implementation Details |
+| :--- | :--- |
+| **`types.ts`** | Defines `Subscriber` interface. |
+| **`SubscribersTable.tsx`** | Table for displaying newsletter subscribers. |
+| **`AdminNewsletterPage.tsx`** | Mounted at `/admin/newsletter`. Newsletter subscriber management. |
+
+---
+
+## 15. Folder Structure
 
 ```text
 cruise3d-frontend/
 ├── index.html
 ├── vite.config.ts
 ├── tsconfig.json
-├── tailwind config lives inside src/index.css (Tailwind v4 CSS-first config)
 ├── package.json
-├── .env.development
-├── .env.production
+├── architecture.md
 ├── public/
 │   └── favicon.svg
 └── src/
-    ├── main.tsx                     # App entry point, mounts <App /> + providers
-    ├── App.tsx                      # Top-level router + layout shell
-    ├── index.css                    # Tailwind import + design tokens
+    ├── main.tsx                     # App entry point, mounts <App />
+    ├── App.tsx                      # Top-level router wrapper
+    ├── index.css                    # Tailwind v4 import + Kinetic Precision keyframe animations
     │
-    ├── api/                         # Low-level API client setup
-    │   ├── axiosClient.ts           # Axios instance: baseURL, interceptors, JWT attach
-    │   └── endpoints.ts             # Central map of route strings (mirrors backend routes table)
+    ├── app/                         # App-wide setup
+    │   ├── store/
+    │   │   └── authStore.ts        # Zustand auth state with persist middleware
+    │   └── router/
+    │       ├── AppRouter.tsx       # React Router routes
+    │       ├── ProtectedRoute.tsx
+    │       └── AdminRoute.tsx
     │
-    ├── app/                         # App-wide setup (not feature-specific)
-    │   ├── providers/
-    │   │   ├── QueryProvider.tsx    # TanStack Query client provider
-    │   │   └── AuthProvider.tsx     # Bootstraps auth state on load (calls /api/auth/me)
-    │   ├── router/
-    │   │   ├── AppRouter.tsx        # react-router route tree
-    │   │   ├── ProtectedRoute.tsx   # Guards customer-only routes
-    │   │   └── AdminRoute.tsx       # Guards admin-only routes
-    │   └── store/
-    │       └── authStore.ts         # Zustand store: current user, token, role
+    ├── components/                  # Base UI & Shared components
+    │   ├── ui/
+    │   │   ├── Button.tsx           # Reusable Button
+    │   │   ├── Input.tsx            # Reusable Input
+    │   │   ├── Modal.tsx            # Reusable Modal (React Portal)
+    │   │   ├── Spinner.tsx          # Reusable SVG Spinner
+    │   │   ├── Toast.tsx            # Toast notification
+    │   │   └── Pagination.tsx        # Reusable Pagination bar
+    │   └── layout/
+    │       ├── Header.tsx            # Header with cart badge
+    │       ├── Footer.tsx
+    │       ├── MainLayout.tsx        # Layout with CartDrawer
+    │       └── AdminSidebar.tsx      # Admin dashboard sidebar
     │
-    ├── features/                    # One folder per backend domain area
+    ├── features/                    # Vertical slice feature modules
     │   ├── auth/
-    │   │   ├── api.ts               # register(), login(), getMe()
-    │   │   ├── types.ts             # LoginDto, RegisterDto, UserDto
-    │   │   ├── hooks/
-    │   │   │   ├── useLogin.ts
-    │   │   │   └── useRegister.ts
+    │   │   ├── types.ts             # User, LoginCredentials, RegisterData
+    │   │   ├── authStore.ts         # Zustand auth state
+    │   │   ├── authSchemas.ts       # Zod validation schemas
     │   │   └── pages/
-    │   │       ├── LoginPage.tsx
-    │   │       └── RegisterPage.tsx
+    │   │       ├── LoginPage.tsx    # /login
+    │   │       └── RegisterPage.tsx  # /register
+    │   │
+    │   ├── cart/
+    │   │   ├── types.ts              # CartItem, CartSummaryData
+    │   │   ├── useCartStore.ts      # Zustand cart state
+    │   │   ├── components/
+    │   │   │   ├── CartItemRow.tsx
+    │   │   │   ├── CartSummaryCard.tsx
+    │   │   │   └── CartDrawer.tsx
+    │   │   └── pages/
+    │   │       └── CartPage.tsx     # /cart
+    │   │
+    │   ├── orders/
+    │   │   ├── types.ts              # Order, BillingAddress, PaymentMethod, OrderStatus
+    │   │   ├── components/
+    │   │   │   ├── CheckoutStepper.tsx
+    │   │   │   ├── CheckoutSummary.tsx
+    │   │   │   ├── OrderStatusBadge.tsx
+    │   │   │   └── OrderTimeline.tsx
+    │   │   └── pages/
+    │   │       ├── CheckoutPage.tsx    # /checkout
+    │   │       ├── OrderDetailPage.tsx # /orders/:orderId
+    │   │       └── MyOrdersPage.tsx    # /orders
     │   │
     │   ├── products/
-    │   │   ├── api.ts               # getProducts(), getProductById(), createProduct(), etc.
-    │   │   ├── types.ts             # ProductDto, ProductColorDto, ProductSpecDto
-    │   │   ├── hooks/
-    │   │   │   ├── useProducts.ts       # list + filters/pagination
-    │   │   │   ├── useProduct.ts        # single product detail
-    │   │   │   ├── useFeaturedProducts.ts
-    │   │   │   └── useBestsellers.ts
+    │   │   ├── types.ts              # Product, ProductFilterState
+    │   │   ├── mockData.ts           # Sample products dataset
     │   │   ├── components/
     │   │   │   ├── ProductCard.tsx
     │   │   │   ├── ProductGrid.tsx
-    │   │   │   ├── ProductFilters.tsx   # search, min/max price, category
+    │   │   │   ├── ProductFilters.tsx
     │   │   │   ├── ColorSwatchPicker.tsx
     │   │   │   └── ProductGallery.tsx
     │   │   └── pages/
-    │   │       ├── ProductListPage.tsx
-    │   │       └── ProductDetailPage.tsx
+    │   │       ├── ProductListPage.tsx  # /products
+    │   │       └── ProductDetailPage.tsx # /products/:productId
     │   │
-    │   ├── cart/
-    │   │   ├── api.ts
-    │   │   ├── types.ts             # CartItemDto
-    │   │   ├── hooks/
-    │   │   │   └── useCart.ts       # get/add/update/remove/clear, optimistic updates
-    │   │   ├── components/
-    │   │   │   ├── CartDrawer.tsx
-    │   │   │   ├── CartItemRow.tsx
-    │   │   │   └── CartSummary.tsx
+    │   ├── profile/
+    │   │   ├── types.ts              # Profile, Address
     │   │   └── pages/
-    │   │       └── CartPage.tsx
+    │   │       └── UserProfilePage.tsx  # /profile
     │   │
-    │   ├── orders/
-    │   │   ├── api.ts               # placeOrder(), getMyOrders(), getOrderById(), admin list/update
-    │   │   ├── types.ts             # OrderDto, OrderItemDto, OrderStatus union
-    │   │   ├── hooks/
-    │   │   │   ├── useCheckout.ts
-    │   │   │   ├── useMyOrders.ts
-    │   │   │   └── useOrderDetail.ts
-    │   │   ├── components/
-    │   │   │   ├── OrderStatusBadge.tsx   # maps to pending/confirmed/printing/shipped/delivered/cancelled
-    │   │   │   ├── OrderTimeline.tsx
-    │   │   │   └── CheckoutSummary.tsx
-    │   │   └── pages/
-    │   │       ├── CheckoutPage.tsx
-    │   │       ├── MyOrdersPage.tsx
-    │   │       └── OrderDetailPage.tsx
-    │   │
+    │   ├── wishlist/
+    │   ├── testimonials/
     │   ├── categories/
-    │   │   ├── api.ts
-    │   │   ├── types.ts
-    │   │   ├── hooks/
-    │   │   │   └── useCategories.ts
-    │   │   └── components/
-    │   │       └── CategoryNav.tsx
-    │   │
-    │   └── admin/
-    │       ├── api.ts               # dashboard stats + reuses products/orders/categories admin endpoints
-    │       ├── types.ts
-    │       ├── hooks/
-    │       │   └── useDashboardStats.ts
-    │       ├── components/
-    │       │   ├── StatsCard.tsx
-    │       │   ├── LowStockTable.tsx
-    │       │   ├── ProductForm.tsx      # create/edit product (SKU, colors, specs, images)
-    │       │   ├── OrderStatusUpdater.tsx
-    │       │   └── CategoryForm.tsx
-    │       └── pages/
-    │           ├── AdminDashboardPage.tsx
-    │           ├── AdminProductsPage.tsx
-    │           ├── AdminOrdersPage.tsx
-    │           └── AdminCategoriesPage.tsx
+    │   ├── admin/
+    │   ├── customers/
+    │   └── newsletter/
     │
-    ├── components/                  # Truly shared, generic UI (not tied to a feature)
-    │   ├── ui/
-    │   │   ├── Button.tsx
-    │   │   ├── Input.tsx
-    │   │   ├── Modal.tsx
-    │   │   ├── Spinner.tsx
-    │   │   ├── Pagination.tsx
-    │   │   └── Toast.tsx
-    │   └── layout/
-    │       ├── Header.tsx
-    │       ├── Footer.tsx
-    │       ├── AdminSidebar.tsx
-    │       └── MainLayout.tsx
-    │
-    ├── lib/                         # Framework-agnostic helpers
-    │   ├── formatCurrency.ts        # ₹ formatting helper
+    ├── lib/                          # Utilities & helpers
+    │   ├── formatCurrency.ts
     │   ├── formatDate.ts
-    │   └── validators/              # Zod schemas shared by forms
+    │   └── validators/
     │       ├── authSchemas.ts
     │       └── productSchemas.ts
     │
+    ├── pages/
+    │   ├── HomePage.tsx             # Landing page with hero & featured grid
+    │   └── UIDemo.tsx               # UI components showcase page (/ui-demo)
+    │
     └── types/
-        └── api.ts                   # Generic ApiResponse<T> wrapper type, matches backend's shape
+        └── api.ts                   # Shared API types
 ```
 
 ---
 
-## 5. Mapping Backend Concepts → Frontend Conventions
+## 16. Routes Overview
 
-| Backend concept | Frontend handling |
+| Route | Page Component | Description |
+| :--- | :--- | :--- |
+| `/` | `HomePage` | Landing page with hero & featured products |
+| `/products` | `ProductListPage` | Product catalog with filters |
+| `/products/:productId` | `ProductDetailPage` | Single product details |
+| `/cart` | `CartPage` | Shopping cart |
+| `/checkout` | `CheckoutPage` | Multi-step checkout |
+| `/orders` | `MyOrdersPage` | Order history |
+| `/orders/:orderId` | `OrderDetailPage` | Order details & tracking |
+| `/login` | `LoginPage` | User login |
+| `/register` | `RegisterPage` | User registration |
+| `/profile` | `UserProfilePage` | User account settings |
+| `/testimonials` | `TestimonialsPage` | Customer testimonials |
+| `/wishlist` | `WishlistPage` | Saved items wishlist |
+| `/ui-demo` | `UIDemo` | UI components showcase |
+| `/admin` | `AdminDashboardPage` | Admin dashboard |
+| `/admin/products` | `AdminProductsPage` | Product management |
+| `/admin/orders` | `AdminOrdersPage` | Order management |
+| `/admin/categories` | `AdminCategoriesPage` | Category management |
+| `/admin/customers` | `AdminCustomersPage` | Customer management |
+| `/admin/testimonials` | `AdminTestimonialsPage` | Testimonial management |
+| `/admin/newsletter` | `AdminNewsletterPage` | Newsletter subscribers |
+
+---
+
+## 17. Startup & Build Commands
+
+| Command | Purpose |
 | :--- | :--- |
-| `ApiResponse<T>` wrapper (`success`, `message`, `data`) | A generic type in `types/api.ts`; the Axios response interceptor unwraps `.data.data` so hooks work with plain typed data, and surfaces `.data.message` on errors via a toast |
-| JWT Bearer auth | Token stored in memory (Zustand) + `httpOnly`-safe fallback in `localStorage` for persistence; Axios request interceptor attaches `Authorization: Bearer <token>` |
-| Roles (`customer`, `admin`) | `ProtectedRoute` / `AdminRoute` wrappers around `react-router` routes, driven by `authStore.role` |
-| Soft-deleted products (`IsActive`) | Product list hooks simply trust the backend to exclude inactive items; no client-side filtering needed |
-| Order status enum (`pending`→`cancelled`) | A single `OrderStatus` union type in `features/orders/types.ts`, consumed by `OrderStatusBadge` for consistent color-coding everywhere |
-| Flat ₹60 shipping | Read from the order response, not hardcoded on the frontend, so it stays in sync if the backend rate changes |
-| Global exception middleware (404/409/400 mapping) | Axios interceptor reads `error.response.data.message` and status code to drive consistent toast/error UI across all features |
+| `npm run dev` | Start Vite dev server (default `http://localhost:5173`) |
+| `npm run build` | Type-check + produce optimized production build in `dist/` |
+| `npm run preview` | Serve production build locally |
+| `npm run lint` | Run ESLint across the codebase |
 
 ---
 
-## 6. Environment Variables
+## 18. TypeScript & Module Conventions
 
-`.env.development`:
-```
-VITE_API_BASE_URL=/api
-```
-
-`.env.production`:
-```
-VITE_API_BASE_URL=https://api.cruise3d.example.com/api
-```
-
-Usage in `axiosClient.ts`:
-```ts
-import axios from 'axios'
-
-export const axiosClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
-  headers: { 'Content-Type': 'application/json' },
-})
-```
+- **`verbatimModuleSyntax` & `erasableSyntaxOnly` Compatibility**: All type-only imports use `import type { ... }` or `import { type ... }` syntax to guarantee clean compilation under Vite and TypeScript 5.5+.
+- **Path Aliases**: `@/*` maps to `src/*`.
 
 ---
 
-## 7. Suggested Build Order
+## 19. Deployment Notes
 
-1. **Scaffold + Tailwind + routing shell** — empty pages for each route, `MainLayout`, `Header`, `Footer`.
-2. **Auth feature** — register/login pages, `authStore`, Axios interceptor, `ProtectedRoute`/`AdminRoute`.
-3. **Categories + Products (public)** — listing, filters, pagination, product detail with color/image switching.
-4. **Cart** — add/update/remove, cart drawer, persisted per logged-in user.
-5. **Checkout & Orders** — place order, my orders, order detail/tracking.
-6. **Admin** — dashboard stats, product CRUD, order status updates, category CRUD.
-7. **Polish** — loading skeletons, toasts, empty states, responsive pass, error boundaries.
-
----
-
-## 8. Deployment Notes
-
-- `npm run build` outputs static files to `dist/` — deployable to any static host (Nginx, S3+CloudFront, Vercel, Netlify).
-- In production, either reverse-proxy `/api` to the backend (same pattern as the dev proxy) or set `VITE_API_BASE_URL` to the full backend URL and ensure CORS is enabled on the .NET backend for your frontend's origin.
-- Since JWTs are involved, serve the frontend over HTTPS in production.
+- `npm run build` outputs static files to `dist/` — deployable to Nginx, S3+CloudFront, Vercel, or Netlify.
+- All routes are wrapped inside `BrowserRouter` with fallback handling in `AppRouter.tsx`.
