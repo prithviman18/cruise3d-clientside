@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
-
 import AdminLayout from '../components/AdminLayout'
 import ProductForm from '../components/ProductForm'
 import { deleteProduct, fetchAdminProducts, fetchProductById } from '../api'
 import type { AdminProduct } from '../types'
+import { theme } from '../../../styles/theme'
 
 function formatDate(dateString: string) {
   try {
@@ -26,6 +26,7 @@ function formatCurrency(amount: number) {
 }
 
 export default function AdminProductsPage() {
+  const { colors } = theme
   const [products, setProducts] = useState<AdminProduct[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -97,37 +98,78 @@ export default function AdminProductsPage() {
       description="Manage your catalog, status, pricing, and inventory from one place."
     >
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="overflow-hidden rounded-[1.5rem] border border-surface-container bg-surface-container-lowest">
-          <div className="flex items-center justify-between border-b border-surface-container bg-surface-container-low px-4 py-3">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-primary">Catalog</h3>
+        <div 
+          className="overflow-hidden rounded-[1.5rem] border"
+          style={{
+            borderColor: colors.border.DEFAULT,
+            backgroundColor: colors.surface.DEFAULT,
+          }}
+        >
+          <div 
+            className="flex items-center justify-between border-b px-4 py-3"
+            style={{
+              borderColor: colors.border.DEFAULT,
+              backgroundColor: colors.surface.low,
+            }}
+          >
+            <h3 
+              className="text-sm font-semibold uppercase tracking-[0.3em]"
+              style={{ color: colors.primary.DEFAULT }}
+            >
+              Catalog
+            </h3>
             <button
               onClick={() => void loadProducts()}
-              className="text-sm text-primary hover:underline"
+              className="text-sm transition"
+              style={{ 
+                color: colors.primary.DEFAULT,
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.color = colors.primary.dark}
+              onMouseLeave={(e) => e.currentTarget.style.color = colors.primary.DEFAULT}
             >
               Refresh
             </button>
           </div>
 
           {isLoading ? (
-            <div className="p-8 text-center text-on-surface-variant">Loading products...</div>
+            <div 
+              className="p-8 text-center"
+              style={{ color: colors.text.secondary }}
+            >
+              Loading products...
+            </div>
           ) : error ? (
-            <div className="p-8 text-center text-error">
+            <div 
+              className="p-8 text-center"
+              style={{ color: colors.status.error.DEFAULT }}
+            >
               <p>{error}</p>
               <button
                 onClick={() => void loadProducts()}
                 className="mt-2 text-sm underline"
+                style={{ color: colors.primary.DEFAULT }}
               >
                 Try again
               </button>
             </div>
           ) : products.length === 0 ? (
-            <div className="p-8 text-center text-on-surface-variant">
+            <div 
+              className="p-8 text-center"
+              style={{ color: colors.text.secondary }}
+            >
               No products found. Create your first product using the form.
             </div>
           ) : (
             <div className="max-h-[600px] overflow-y-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="sticky top-0 bg-surface-container-low text-on-surface-variant">
+                <thead 
+                  className="sticky top-0"
+                  style={{
+                    backgroundColor: colors.surface.low,
+                    color: colors.text.secondary,
+                  }}
+                >
                   <tr>
                     <th className="px-4 py-3">Product</th>
                     <th className="px-4 py-3">Price</th>
@@ -138,10 +180,17 @@ export default function AdminProductsPage() {
                 </thead>
                 <tbody>
                   {products.map((product) => (
-                    <tr key={product.id} className="border-t border-surface-container">
+                    <tr 
+                      key={product.id} 
+                      className="border-t"
+                      style={{ borderColor: colors.border.DEFAULT }}
+                    >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-12 w-12 overflow-hidden rounded-xl bg-surface-container-low">
+                          <div 
+                            className="h-12 w-12 overflow-hidden rounded-xl"
+                            style={{ backgroundColor: colors.surface.low }}
+                          >
                             <img
                               src={product.primaryImageUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=200&q=80'}
                               alt={product.title}
@@ -149,28 +198,47 @@ export default function AdminProductsPage() {
                             />
                           </div>
                           <div>
-                            <div className="font-medium text-on-surface">{product.title}</div>
-                            <div className="text-xs text-on-surface-variant">{product.sku}</div>
-                            <div className="mt-1 text-xs text-on-surface-variant">
+                            <div 
+                              className="font-medium"
+                              style={{ color: colors.text.primary }}
+                            >
+                              {product.title}
+                            </div>
+                            <div 
+                              className="text-xs"
+                              style={{ color: colors.text.secondary }}
+                            >
+                              {product.sku}
+                            </div>
+                            <div 
+                              className="mt-1 text-xs"
+                              style={{ color: colors.text.secondary }}
+                            >
                               {product.categoryName || 'Uncategorized'}
                               {product.createdAt ? ` · ${formatDate(product.createdAt)}` : ''}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-on-surface-variant">
+                      <td 
+                        className="px-4 py-3"
+                        style={{ color: colors.text.secondary }}
+                      >
                         {formatCurrency(product.price)}
                       </td>
-                      <td className="px-4 py-3 text-on-surface-variant">
+                      <td 
+                        className="px-4 py-3"
+                        style={{ color: colors.text.secondary }}
+                      >
                         {product.stock}
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] ${
-                            product.isActive
-                              ? 'bg-primary-container/10 text-primary'
-                              : 'bg-surface-container text-on-surface-variant'
-                          }`}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em]`}
+                          style={{
+                            backgroundColor: product.isActive ? colors.surface.tint : colors.surface.low,
+                            color: product.isActive ? colors.primary.DEFAULT : colors.text.secondary,
+                          }}
                         >
                           {product.isActive ? 'Active' : 'Inactive'}
                         </span>
@@ -180,14 +248,48 @@ export default function AdminProductsPage() {
                           <button
                             onClick={() => void handleEdit(product)}
                             disabled={editingId === product.id}
-                            className="rounded-lg bg-primary/10 px-3 py-1 text-xs font-medium text-primary hover:bg-primary/20"
+                            className="rounded-lg px-3 py-1 text-xs font-medium transition disabled:opacity-50"
+                            style={{
+                              backgroundColor: colors.surface.tint,
+                              color: colors.primary.DEFAULT,
+                              transition: 'all 0.2s',
+                            }}
+                            onMouseEnter={(e) => {
+                              if (!e.currentTarget.disabled) {
+                                e.currentTarget.style.backgroundColor = colors.primary.DEFAULT
+                                e.currentTarget.style.color = colors.text.inverted
+                              }
+                            }}
+                            onMouseLeave={(e) => {
+                              if (!e.currentTarget.disabled) {
+                                e.currentTarget.style.backgroundColor = colors.surface.tint
+                                e.currentTarget.style.color = colors.primary.DEFAULT
+                              }
+                            }}
                           >
                             {editingId === product.id ? 'Loading...' : 'Edit'}
                           </button>
                           <button
                             onClick={() => handleDelete(product)}
                             disabled={deletingId === product.id}
-                            className="rounded-lg bg-error/10 px-3 py-1 text-xs font-medium text-error hover:bg-error/20 disabled:opacity-50"
+                            className="rounded-lg px-3 py-1 text-xs font-medium transition disabled:opacity-50"
+                            style={{
+                              backgroundColor: colors.status.error.light,
+                              color: colors.status.error.DEFAULT,
+                              transition: 'all 0.2s',
+                            }}
+                            onMouseEnter={(e) => {
+                              if (!e.currentTarget.disabled) {
+                                e.currentTarget.style.backgroundColor = colors.status.error.DEFAULT
+                                e.currentTarget.style.color = colors.text.inverted
+                              }
+                            }}
+                            onMouseLeave={(e) => {
+                              if (!e.currentTarget.disabled) {
+                                e.currentTarget.style.backgroundColor = colors.status.error.light
+                                e.currentTarget.style.color = colors.status.error.DEFAULT
+                              }
+                            }}
                           >
                             {deletingId === product.id ? 'Deleting...' : 'Delete'}
                           </button>
@@ -201,7 +303,13 @@ export default function AdminProductsPage() {
           )}
 
           {products.length > 0 && (
-            <div className="border-t border-surface-container px-4 py-3 text-sm text-on-surface-variant">
+            <div 
+              className="border-t px-4 py-3 text-sm"
+              style={{
+                borderColor: colors.border.DEFAULT,
+                color: colors.text.secondary,
+              }}
+            >
               Showing {products.length} product{products.length !== 1 ? 's' : ''}
             </div>
           )}

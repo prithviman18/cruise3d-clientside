@@ -1,5 +1,6 @@
 import React from 'react';
 import { clsx } from 'clsx';
+import { theme } from '../../styles/theme';
 
 export interface SpinnerProps extends React.SVGProps<SVGSVGElement> {
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -12,6 +13,8 @@ export const Spinner: React.FC<SpinnerProps> = ({
   className,
   ...props
 }) => {
+  const { colors } = theme;
+
   const sizeClasses = {
     sm: 'w-4 h-4',
     md: 'w-6 h-6',
@@ -20,11 +23,11 @@ export const Spinner: React.FC<SpinnerProps> = ({
   };
 
   const variantClasses = {
-    primary: 'text-blue-600',
-    secondary: 'text-gray-600',
-    white: 'text-white',
-    gray: 'text-gray-400',
-    current: 'text-current',
+    primary: colors.primary.DEFAULT,
+    secondary: colors.text.secondary,
+    white: colors.text.inverted,
+    gray: colors.text.tertiary,
+    current: 'currentColor',
   };
 
   return (
@@ -32,9 +35,9 @@ export const Spinner: React.FC<SpinnerProps> = ({
       className={clsx(
         'animate-spin',
         sizeClasses[size],
-        variantClasses[variant],
         className
       )}
+      style={{ color: variantClasses[variant] }}
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       viewBox="0 0 24 24"

@@ -1,6 +1,7 @@
 import React from 'react';
 import { clsx } from 'clsx';
 import { Button } from './Button';
+import { theme } from '../../styles/theme';
 
 export interface PaginationProps {
   currentPage: number;
@@ -17,6 +18,8 @@ export const Pagination: React.FC<PaginationProps> = ({
   siblingCount = 1,
   className,
 }) => {
+  const { colors } = theme;
+
   if (totalPages <= 1) return null;
 
   const range = (start: number, end: number) => {
@@ -88,7 +91,8 @@ export const Pagination: React.FC<PaginationProps> = ({
           return (
             <span
               key={`dots-${index}`}
-              className="inline-flex items-center justify-center w-8 h-8 text-sm text-gray-400 select-none font-medium"
+              className="inline-flex items-center justify-center w-8 h-8 text-sm select-none font-medium"
+              style={{ color: colors.text.tertiary }}
             >
               &hellip;
             </span>
@@ -105,9 +109,29 @@ export const Pagination: React.FC<PaginationProps> = ({
             onClick={() => onPageChange(Number(page))}
             aria-current={isCurrent ? 'page' : undefined}
             className={clsx(
-              'w-8 h-8 p-0 cursor-pointer text-sm font-medium',
-              isCurrent && 'hover:bg-blue-700'
+              'w-8 h-8 p-0 cursor-pointer text-sm font-medium'
             )}
+            style={
+              isCurrent
+                ? {
+                    backgroundColor: colors.primary.DEFAULT,
+                    color: colors.text.inverted,
+                    border: `1px solid ${colors.primary.DEFAULT}`,
+                  }
+                : undefined
+            }
+            onMouseEnter={(e) => {
+              if (!isCurrent) {
+                e.currentTarget.style.backgroundColor = colors.surface.low;
+                e.currentTarget.style.borderColor = colors.border.DEFAULT;
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!isCurrent) {
+                e.currentTarget.style.backgroundColor = 'transparent';
+                e.currentTarget.style.borderColor = colors.border.DEFAULT;
+              }
+            }}
           >
             {page}
           </Button>

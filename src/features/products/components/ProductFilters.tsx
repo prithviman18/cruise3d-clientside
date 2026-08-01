@@ -3,6 +3,7 @@ import type { ProductFilterState } from '../types';
 import { CATEGORIES, MATERIALS, TECHNOLOGIES } from '../mockData';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { theme } from '../../../styles/theme';
 
 export interface ProductFiltersProps {
   filters: ProductFilterState;
@@ -15,6 +16,8 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
   onFilterChange,
   onResetFilters,
 }) => {
+  const { colors, shadows } = theme;
+
   const handleCategoryClick = (category: string) => {
     onFilterChange({ ...filters, category });
   };
@@ -36,21 +39,48 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
   };
 
   return (
-    <aside className="w-full space-y-8 bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.04)]">
+    <aside 
+      className="w-full space-y-8 p-6 rounded-2xl border"
+      style={{
+        backgroundColor: colors.background.DEFAULT, // Using background.DEFAULT (#f0f0f0)
+        borderColor: colors.border.DEFAULT,
+        boxShadow: shadows.DEFAULT,
+      }}
+    >
       {/* Header & Reset */}
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-        <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-          <span className="material-symbols-outlined text-[1.2rem] text-blue-600">tune</span>
+      <div 
+        className="flex items-center justify-between pb-4"
+        style={{ borderBottom: `1px solid ${colors.border.DEFAULT}` }}
+      >
+        <h3 
+          className="font-semibold flex items-center gap-2"
+          style={{ color: colors.text.primary }}
+        >
+          <span 
+            className="material-symbols-outlined text-[1.2rem]"
+            style={{ color: colors.text.primary }}
+          >
+            tune
+          </span>
           Filter Products
         </h3>
-        <Button variant="ghost" size="sm" onClick={onResetFilters} className="text-xs text-gray-500 hover:text-gray-900">
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={onResetFilters} 
+          className="text-xs"
+          style={{ color: colors.text.secondary }}
+        >
           Reset All
         </Button>
       </div>
 
       {/* Category Pills */}
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+        <h4 
+          className="text-xs font-semibold uppercase tracking-wider mb-3"
+          style={{ color: colors.text.tertiary }}
+        >
           Category
         </h4>
         <div className="flex flex-wrap gap-2">
@@ -61,11 +91,28 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => handleCategoryClick(cat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  active
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                }`}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                style={{
+                  backgroundColor: active ? colors.primary.DEFAULT : colors.surface.DEFAULT,
+                  color: active ? colors.text.inverted : colors.text.secondary,
+                  boxShadow: active ? shadows.sm : 'none',
+                  border: active ? `1px solid ${colors.primary.DEFAULT}` : `1px solid ${colors.border.light}`,
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={(e) => {
+                  if (!active) {
+                    e.currentTarget.style.backgroundColor = colors.surface.high;
+                    e.currentTarget.style.color = colors.text.primary;
+                    e.currentTarget.style.borderColor = colors.border.DEFAULT;
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!active) {
+                    e.currentTarget.style.backgroundColor = colors.surface.DEFAULT;
+                    e.currentTarget.style.color = colors.text.secondary;
+                    e.currentTarget.style.borderColor = colors.border.light;
+                  }
+                }}
               >
                 {cat}
               </button>
@@ -76,19 +123,31 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
 
       {/* Technology Filter */}
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+        <h4 
+          className="text-xs font-semibold uppercase tracking-wider mb-3"
+          style={{ color: colors.text.tertiary }}
+        >
           Manufacturing Tech
         </h4>
         <div className="space-y-2">
           {TECHNOLOGIES.map((tech) => {
             const checked = filters.technologies.includes(tech);
             return (
-              <label key={tech} className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer select-none">
+              <label 
+                key={tech} 
+                className="flex items-center gap-2.5 text-sm cursor-pointer select-none"
+                style={{ color: colors.text.primary }}
+              >
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={() => handleTechnologyToggle(tech)}
-                  className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="w-4 h-4 rounded focus:ring-0"
+                  style={{
+                    accentColor: colors.primary.DEFAULT,
+                    borderColor: colors.border.DEFAULT,
+                    backgroundColor: checked ? colors.primary.DEFAULT : colors.surface.DEFAULT,
+                  }}
                 />
                 <span className="font-medium">{tech}</span>
               </label>
@@ -99,19 +158,31 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
 
       {/* Material Filter */}
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+        <h4 
+          className="text-xs font-semibold uppercase tracking-wider mb-3"
+          style={{ color: colors.text.tertiary }}
+        >
           Material Grade
         </h4>
         <div className="space-y-2">
           {MATERIALS.map((mat) => {
             const checked = filters.materials.includes(mat);
             return (
-              <label key={mat} className="flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer select-none">
+              <label 
+                key={mat} 
+                className="flex items-center gap-2.5 text-sm cursor-pointer select-none"
+                style={{ color: colors.text.primary }}
+              >
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={() => handleMaterialToggle(mat)}
-                  className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="w-4 h-4 rounded focus:ring-0"
+                  style={{
+                    accentColor: colors.primary.DEFAULT,
+                    borderColor: colors.border.DEFAULT,
+                    backgroundColor: checked ? colors.primary.DEFAULT : colors.surface.DEFAULT,
+                  }}
                 />
                 <span>{mat}</span>
               </label>
@@ -122,7 +193,10 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
 
       {/* Price Range */}
       <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3">
+        <h4 
+          className="text-xs font-semibold uppercase tracking-wider mb-3"
+          style={{ color: colors.text.tertiary }}
+        >
           Price Range ($)
         </h4>
         <div className="grid grid-cols-2 gap-3">
@@ -146,16 +220,29 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
       </div>
 
       {/* In Stock Only Toggle */}
-      <div className="pt-2 border-t border-gray-100">
+      <div 
+        className="pt-2"
+        style={{ borderTop: `1px solid ${colors.border.DEFAULT}` }}
+      >
         <label className="flex items-center justify-between cursor-pointer select-none">
-          <span className="text-sm font-medium text-gray-700">In-Stock Items Only</span>
+          <span 
+            className="text-sm font-medium"
+            style={{ color: colors.text.secondary }}
+          >
+            In-Stock Items Only
+          </span>
           <input
             type="checkbox"
             checked={filters.inStockOnly}
             onChange={(e) =>
               onFilterChange({ ...filters, inStockOnly: e.target.checked })
             }
-            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            className="w-4 h-4 rounded focus:ring-0"
+            style={{
+              accentColor: colors.primary.DEFAULT,
+              borderColor: colors.border.DEFAULT,
+              backgroundColor: filters.inStockOnly ? colors.primary.DEFAULT : colors.surface.DEFAULT,
+            }}
           />
         </label>
       </div>

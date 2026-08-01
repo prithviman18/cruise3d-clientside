@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { MOCK_PRODUCTS } from '../features/products/mockData';
 import { ProductGrid } from '../features/products/components/ProductGrid';
 import { Button } from '../components/ui/Button';
+import { theme } from '../styles/theme';
 
 const trustBadges = [
   { icon: 'local_shipping', label: 'Free Express Shipping' },
@@ -33,22 +34,38 @@ const featureSteps = [
 
 export default function HomePage() {
   const featured = MOCK_PRODUCTS.filter((p) => p.isFeatured).slice(0, 4);
+  const { colors, button, shadows } = theme;
 
   return (
-    <div className="overflow-hidden bg-[#f7f9fb]">
+    <div className="overflow-hidden" style={{ backgroundColor: colors.background.page }}>
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-white pb-20 pt-28 md:pt-36 border-b border-gray-100">
-        <div className="hero-gradient absolute inset-0 opacity-95" />
+      <section 
+        className="relative overflow-hidden bg-white pb-20 pt-28 md:pt-36 border-b"
+        style={{ borderColor: colors.border.DEFAULT }}
+      >
+        <div 
+          className="hero-gradient absolute inset-0 opacity-95"
+          style={{
+            background: `radial-gradient(circle at 50% 50%, ${colors.surface.tint} 0%, ${colors.background.DEFAULT} 70%)`,
+          }}
+        />
         <div className="relative mx-auto grid max-w-[1280px] gap-16 px-6 md:grid-cols-12 md:items-center">
           <div className="md:col-span-6 space-y-8">
-            <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-blue-700">
+            <div 
+              className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em]"
+              style={{
+                backgroundColor: colors.surface.low,
+                color: colors.text.primary,
+              }}
+            >
               <span className="material-symbols-outlined text-sm">precision_manufacturing</span>
               Next-Gen Additive Manufacturing
             </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-5xl md:text-6xl leading-tight">
-              Precision in <span className="block text-blue-600">Every Layer</span>
+            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl md:text-6xl leading-tight">
+              <span style={{ color: colors.text.primary }}>Precision in </span>
+              <span className="block" style={{ color: colors.primary.DEFAULT }}>Every Layer</span>
             </h1>
-            <p className="max-w-xl text-base sm:text-lg leading-8 text-gray-600 font-normal">
+            <p className="max-w-xl text-base sm:text-lg leading-8 font-normal" style={{ color: colors.text.secondary }}>
               Expertly crafted 3D-printed products delivered to your door. Experience the fusion of surgical precision and artistic vision.
             </p>
             <div className="flex flex-col gap-4 sm:flex-row">
@@ -66,8 +83,21 @@ export default function HomePage() {
           </div>
 
           <div className="md:col-span-6 flex items-center justify-center">
-            <div className="relative h-[420px] w-full max-w-2xl rounded-2xl bg-slate-50 p-4 shadow-[0_30px_90px_-40px_rgba(0,74,198,0.18)] border border-gray-100">
-              <div className="absolute inset-0 rounded-full bg-blue-600/10 blur-3xl" />
+            <div 
+              className="relative h-[420px] w-full max-w-2xl rounded-2xl p-4 border"
+              style={{
+                backgroundColor: colors.surface.container,
+                borderColor: colors.border.DEFAULT,
+                boxShadow: shadows.lg,
+              }}
+            >
+              <div 
+                className="absolute inset-0 rounded-full blur-3xl"
+                style={{
+                  backgroundColor: colors.primary[50],
+                  opacity: 0.1,
+                }}
+              />
               <img
                 src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80"
                 alt="A sleek 3D-printed titanium kinetic object rendered with high precision"
@@ -79,18 +109,34 @@ export default function HomePage() {
       </section>
 
       {/* Trust Badges */}
-      <section className="bg-white py-12 border-b border-gray-100">
+      <section 
+        className="bg-white py-12 border-b"
+        style={{ borderColor: colors.border.DEFAULT }}
+      >
         <div className="mx-auto max-w-[1280px] px-6">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {trustBadges.map((badge) => (
               <div
                 key={badge.label}
-                className="flex items-center gap-4 rounded-2xl bg-[#f7f9fb] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100/60"
+                className="flex items-center gap-4 rounded-2xl p-5 border"
+                style={{
+                  backgroundColor: colors.surface.container,
+                  borderColor: colors.border.light,
+                  boxShadow: shadows.DEFAULT,
+                }}
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <div 
+                  className="flex h-12 w-12 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: colors.surface.low,
+                    color: colors.primary.DEFAULT,
+                  }}
+                >
                   <span className="material-symbols-outlined text-2xl">{badge.icon}</span>
                 </div>
-                <span className="text-sm font-semibold text-gray-800">{badge.label}</span>
+                <span className="text-sm font-semibold" style={{ color: colors.text.primary }}>
+                  {badge.label}
+                </span>
               </div>
             ))}
           </div>
@@ -102,10 +148,29 @@ export default function HomePage() {
         <div className="mx-auto max-w-[1280px] px-6 space-y-12">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.25em] text-blue-600">Curated Objects</p>
-              <h2 className="mt-2 text-3xl font-extrabold text-gray-900 sm:text-4xl tracking-tight">Featured Additive Creations</h2>
+              <p 
+                className="text-xs font-semibold uppercase tracking-[0.25em]"
+                style={{ color: colors.primary.DEFAULT }}
+              >
+                Curated Objects
+              </p>
+              <h2 
+                className="mt-2 text-3xl font-extrabold sm:text-4xl tracking-tight"
+                style={{ color: colors.text.primary }}
+              >
+                Featured Additive Creations
+              </h2>
             </div>
-            <Link to="/products" className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 hover:text-blue-700">
+            <Link 
+              to="/products" 
+              className="inline-flex items-center gap-1 text-sm font-semibold transition"
+              style={{
+                color: colors.text.secondary,
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.color = colors.text.primary}
+              onMouseLeave={(e) => e.currentTarget.style.color = colors.text.secondary}
+            >
               View Collection
               <span className="material-symbols-outlined text-base">arrow_forward</span>
             </Link>
@@ -116,22 +181,56 @@ export default function HomePage() {
       </section>
 
       {/* Process Section */}
-      <section className="bg-white py-20 border-t border-b border-gray-100" id="process">
+      <section 
+        className="bg-white py-20 border-t border-b"
+        style={{
+          borderColor: colors.border.DEFAULT,
+        }}
+        id="process"
+      >
         <div className="mx-auto max-w-[1280px] px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-[0.25em] text-blue-600">How We Build</span>
-            <h2 className="text-3xl font-extrabold text-gray-900 sm:text-4xl tracking-tight">Micron-Level Process</h2>
+            <span 
+              className="text-xs font-semibold uppercase tracking-[0.25em]"
+              style={{ color: colors.primary.DEFAULT }}
+            >
+              How We Build
+            </span>
+            <h2 
+              className="text-3xl font-extrabold sm:text-4xl tracking-tight"
+              style={{ color: colors.text.primary }}
+            >
+              Micron-Level Process
+            </h2>
           </div>
 
           <div className="grid gap-8 lg:grid-cols-3">
             {featureSteps.map((step) => (
-              <div key={step.title} className="space-y-6 rounded-2xl bg-[#f7f9fb] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-white shadow-xs">
+              <div 
+                key={step.title} 
+                className="space-y-6 rounded-2xl p-8 border"
+                style={{
+                  backgroundColor: colors.surface.container,
+                  borderColor: colors.border.DEFAULT,
+                  boxShadow: shadows.DEFAULT,
+                }}
+              >
+                <div 
+                  className="flex h-12 w-12 items-center justify-center rounded-xl text-white"
+                  style={{
+                    backgroundColor: colors.primary.DEFAULT,
+                    boxShadow: shadows.sm,
+                  }}
+                >
                   <span className="material-symbols-outlined text-2xl">{step.icon}</span>
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900">{step.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-gray-600">{step.description}</p>
+                  <h3 className="text-xl font-bold" style={{ color: colors.text.primary }}>
+                    {step.title}
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed" style={{ color: colors.text.secondary }}>
+                    {step.description}
+                  </p>
                 </div>
               </div>
             ))}
@@ -140,12 +239,23 @@ export default function HomePage() {
       </section>
 
       {/* Newsletter Section */}
-      <section className="relative overflow-hidden bg-gray-900 py-20 text-white">
-        <div className="absolute -right-28 top-0 h-64 w-64 rounded-full bg-blue-600/20 blur-3xl" />
+      <section 
+        className="relative overflow-hidden py-20 text-white"
+        style={{ backgroundColor: colors.primary[900] }}
+      >
+        <div 
+          className="absolute -right-28 top-0 h-64 w-64 rounded-full blur-3xl"
+          style={{
+            backgroundColor: colors.primary[500],
+            opacity: 0.15,
+          }}
+        />
         <div className="relative mx-auto flex max-w-[1280px] flex-col gap-10 px-6 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl space-y-3">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Join the Additive Vanguard</h2>
-            <p className="text-sm text-gray-400 leading-relaxed">
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Join the Additive Vanguard
+            </h2>
+            <p className="text-sm leading-relaxed" style={{ color: colors.secondary[300] }}>
               Get early access to limited titanium drops, custom STL requests, and new material releases.
             </p>
           </div>
@@ -153,7 +263,12 @@ export default function HomePage() {
             <input
               type="email"
               placeholder="Enter your email"
-              className="min-w-[280px] rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-sm text-white placeholder-gray-400 focus:border-blue-500 focus:outline-none"
+              className="min-w-[280px] rounded-lg border px-4 py-3 text-sm placeholder-gray-400 focus:outline-none"
+              style={{
+                backgroundColor: colors.primary[800],
+                borderColor: colors.primary[700],
+                color: colors.text.inverted,
+              }}
             />
             <Button variant="primary" size="md" type="submit" className="w-full sm:w-auto">
               Subscribe

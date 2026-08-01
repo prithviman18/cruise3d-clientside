@@ -1,9 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
-
 import AdminLayout from '../components/AdminLayout'
 import OrderStatusUpdater from '../components/OrderStatusUpdater'
 import { fetchAdminOrders } from '../api'
 import type { AdminOrder } from '../types'
+import { theme } from '../../../styles/theme'
 
 function formatDate(dateString: string) {
   try {
@@ -26,6 +26,7 @@ function formatCurrency(amount: number) {
 }
 
 export default function AdminOrdersPage() {
+  const { colors } = theme
   const [orders, setOrders] = useState<AdminOrder[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -63,37 +64,78 @@ export default function AdminOrdersPage() {
       description="Track customer orders, shipping progress, and fulfillment handoff."
     >
       <section className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
-        <div className="overflow-hidden rounded-[1.5rem] border border-surface-container bg-surface-container-lowest">
-          <div className="flex items-center justify-between border-b border-surface-container bg-surface-container-low px-4 py-3">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-primary">Fulfillment queue</h3>
+        <div 
+          className="overflow-hidden rounded-[1.5rem] border"
+          style={{
+            borderColor: colors.border.DEFAULT,
+            backgroundColor: colors.surface.DEFAULT,
+          }}
+        >
+          <div 
+            className="flex items-center justify-between border-b px-4 py-3"
+            style={{
+              borderColor: colors.border.DEFAULT,
+              backgroundColor: colors.surface.low,
+            }}
+          >
+            <h3 
+              className="text-sm font-semibold uppercase tracking-[0.3em]"
+              style={{ color: colors.primary.DEFAULT }}
+            >
+              Fulfillment queue
+            </h3>
             <button
               onClick={() => void loadOrders()}
-              className="text-sm text-primary hover:underline"
+              className="text-sm transition"
+              style={{ 
+                color: colors.primary.DEFAULT,
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.color = colors.primary.dark}
+              onMouseLeave={(e) => e.currentTarget.style.color = colors.primary.DEFAULT}
             >
               Refresh
             </button>
           </div>
 
           {isLoading ? (
-            <div className="p-8 text-center text-on-surface-variant">Loading orders...</div>
+            <div 
+              className="p-8 text-center"
+              style={{ color: colors.text.secondary }}
+            >
+              Loading orders...
+            </div>
           ) : error ? (
-            <div className="p-8 text-center text-error">
+            <div 
+              className="p-8 text-center"
+              style={{ color: colors.status.error.DEFAULT }}
+            >
               <p>{error}</p>
               <button
                 onClick={() => void loadOrders()}
                 className="mt-2 text-sm underline"
+                style={{ color: colors.primary.DEFAULT }}
               >
                 Try again
               </button>
             </div>
           ) : orders.length === 0 ? (
-            <div className="p-8 text-center text-on-surface-variant">
+            <div 
+              className="p-8 text-center"
+              style={{ color: colors.text.secondary }}
+            >
               No orders found.
             </div>
           ) : (
             <div className="max-h-[600px] overflow-y-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="sticky top-0 bg-surface-container-low text-on-surface-variant">
+                <thead 
+                  className="sticky top-0"
+                  style={{
+                    backgroundColor: colors.surface.low,
+                    color: colors.text.secondary,
+                  }}
+                >
                   <tr>
                     <th className="px-4 py-3">Order</th>
                     <th className="px-4 py-3">Customer</th>
@@ -106,25 +148,57 @@ export default function AdminOrdersPage() {
                     <tr
                       key={order.id}
                       onClick={() => handleOrderSelect(order)}
-                      className={`cursor-pointer border-t border-surface-container transition ${
-                        selectedOrder?.id === order.id
-                          ? 'bg-primary/5'
-                          : 'hover:bg-surface-container'
-                      }`}
+                      className={`cursor-pointer border-t transition`}
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        backgroundColor: selectedOrder?.id === order.id ? colors.surface.tint : 'transparent',
+                      }}
+                      onMouseEnter={(e) => {
+                        if (selectedOrder?.id !== order.id) {
+                          e.currentTarget.style.backgroundColor = colors.surface.low
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (selectedOrder?.id !== order.id) {
+                          e.currentTarget.style.backgroundColor = 'transparent'
+                        }
+                      }}
                     >
                       <td className="px-4 py-3">
-                        <div className="font-medium text-on-surface">{order.orderNumber}</div>
-                        <div className="text-xs text-on-surface-variant">{formatDate(order.placedAt)}</div>
+                        <div 
+                          className="font-medium"
+                          style={{ color: colors.text.primary }}
+                        >
+                          {order.orderNumber}
+                        </div>
+                        <div 
+                          className="text-xs"
+                          style={{ color: colors.text.secondary }}
+                        >
+                          {formatDate(order.placedAt)}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-on-surface-variant">
+                      <td 
+                        className="px-4 py-3"
+                        style={{ color: colors.text.secondary }}
+                      >
                         {order.customerName}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full bg-primary-container/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-primary">
+                        <span 
+                          className="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em]"
+                          style={{
+                            backgroundColor: colors.surface.tint,
+                            color: colors.primary.DEFAULT,
+                          }}
+                        >
                           {order.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-on-surface-variant">
+                      <td 
+                        className="px-4 py-3"
+                        style={{ color: colors.text.secondary }}
+                      >
                         {formatCurrency(order.totalAmount)}
                       </td>
                     </tr>
@@ -135,7 +209,13 @@ export default function AdminOrdersPage() {
           )}
 
           {orders.length > 0 && (
-            <div className="border-t border-surface-container px-4 py-3 text-sm text-on-surface-variant">
+            <div 
+              className="border-t px-4 py-3 text-sm"
+              style={{
+                borderColor: colors.border.DEFAULT,
+                color: colors.text.secondary,
+              }}
+            >
               {orders.length} order{orders.length !== 1 ? 's' : ''}
             </div>
           )}

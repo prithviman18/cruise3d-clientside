@@ -15,13 +15,33 @@ import AdminProductsPage from '../../features/admin/pages/AdminProductsPage'
 import AdminOrdersPage from '../../features/admin/pages/AdminOrdersPage'
 import AdminCategoriesPage from '../../features/admin/pages/AdminCategoriesPage'
 import AdminTestimonialsPage from '../../features/admin/pages/AdminTestimonialsPage'
+import { theme } from '../../styles/theme'
 
 function PlaceholderPage({ title }: { title: string }) {
+  const { colors, shadows } = theme
+
   return (
     <main className="px-6 py-24">
-      <div className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-12 shadow-sm shadow-slate-900/5">
-        <h1 className="text-3xl font-semibold text-slate-900">{title}</h1>
-        <p className="mt-4 text-slate-600">This page is not implemented yet.</p>
+      <div 
+        className="mx-auto max-w-4xl rounded-3xl border p-12 shadow-sm"
+        style={{
+          borderColor: colors.border.DEFAULT,
+          backgroundColor: colors.surface.DEFAULT,
+          boxShadow: shadows.sm,
+        }}
+      >
+        <h1 
+          className="text-3xl font-semibold"
+          style={{ color: colors.text.primary }}
+        >
+          {title}
+        </h1>
+        <p 
+          className="mt-4"
+          style={{ color: colors.text.secondary }}
+        >
+          This page is not implemented yet.
+        </p>
       </div>
     </main>
   )
