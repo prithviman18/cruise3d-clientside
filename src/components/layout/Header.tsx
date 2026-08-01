@@ -42,7 +42,7 @@ export default function Header() {
           >
             <span className="material-symbols-outlined">shopping_cart</span>
             {totalItems > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
+              <span className="absolute -top-0.25 -right-0.25 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-on-primary">
                 {totalItems > 99 ? '99+' : totalItems}
               </span>
             )}
