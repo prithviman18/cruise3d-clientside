@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
-import { MOCK_PRODUCTS } from '../features/products/mockData';
+import { useEffect, useState } from 'react';
+import { getFeaturedProducts } from '../features/products/api';
 import { ProductGrid } from '../features/products/components/ProductGrid';
 import { Button } from '../components/ui/Button';
 import { theme } from '../styles/theme';
+import type { Product } from '../features/products/types';
 
 const trustBadges = [
   { icon: 'local_shipping', label: 'Free Express Shipping' },
@@ -33,8 +35,27 @@ const featureSteps = [
 ];
 
 export default function HomePage() {
-  const featured = MOCK_PRODUCTS.filter((p) => p.isFeatured).slice(0, 4);
-  const { colors, button, shadows } = theme;
+  const [featured, setFeatured] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getFeaturedProducts()
+      .then((items) => {
+        if (!cancelled) setFeatured(items.slice(0, 4));
+      })
+      .catch(() => {
+        if (!cancelled) setFeatured([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const { colors, shadows } = theme;
 
   return (
     <div className="overflow-hidden" style={{ backgroundColor: colors.background.page }}>
@@ -176,7 +197,23 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <ProductGrid products={featured} />
+          {isLoading ? (
+            <p
+              className="text-center text-sm"
+              style={{ color: colors.text.secondary }}
+            >
+              Loading featured products…
+            </p>
+          ) : featured.length === 0 ? (
+            <p
+              className="text-center text-sm"
+              style={{ color: colors.text.secondary }}
+            >
+              Featured products will appear here once added from the admin page.
+            </p>
+          ) : (
+            <ProductGrid products={featured} />
+          )}
         </div>
       </section>
 

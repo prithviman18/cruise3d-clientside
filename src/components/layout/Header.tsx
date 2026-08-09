@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useCartStore } from '../../features/cart/useCartStore';
+import { useAuthStore } from '../../app/store/authStore';
 import { theme } from '../../styles/theme';
 
 const navItems = [
@@ -12,9 +13,22 @@ const navItems = [
 
 export default function Header() {
   const [isMenuOpen, setMenuOpen] = useState(false);
-  const { getTotalItems, toggleCart } = useCartStore();
+  const { getTotalItems, toggleCart, fetchCart } = useCartStore();
   const totalItems = getTotalItems();
+
+  const handleCartClick = () => {
+    // Always refresh the cart from the server before opening the drawer so
+    // the user sees up-to-date items (and triggers a GET /cart network call).
+    void fetchCart().finally(() => toggleCart());
+  };
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
   const { colors, shadows } = theme;
+
+  const userInitial =
+    (user?.firstName?.[0] || user?.email?.[0] || '?').toUpperCase();
+  const userDestination = isAuthenticated ? '/profile' : '/login';
+  const userAriaLabel = isAuthenticated ? 'Open user profile' : 'Sign in';
 
   return (
     <header 
@@ -65,7 +79,7 @@ export default function Header() {
           {/* Cart Button */}
           <button
             type="button"
-            onClick={toggleCart}
+            onClick={handleCartClick}
             className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-200 hover:scale-105"
             style={{
               borderColor: colors.border.light,
@@ -101,7 +115,7 @@ export default function Header() {
 
           {/* User Button */}
           <Link
-            to="/login"
+            to={userDestination}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-200 hover:scale-105"
             style={{
               borderColor: colors.border.light,
@@ -118,9 +132,18 @@ export default function Header() {
               e.currentTarget.style.color = colors.text.secondary;
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
-            aria-label="User account"
+            aria-label={userAriaLabel}
           >
-            <span className="material-symbols-outlined text-[1.3rem]">person</span>
+            {isAuthenticated ? (
+              <span
+                className="text-sm font-bold"
+                style={{ color: colors.primary.DEFAULT }}
+              >
+                {userInitial}
+              </span>
+            ) : (
+              <span className="material-symbols-outlined text-[1.3rem]">person</span>
+            )}
           </Link>
 
           {/* Shop Button */}
@@ -229,7 +252,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => {
-                toggleCart();
+                handleCartClick();
                 setMenuOpen(false);
               }}
               className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-200 hover:scale-105"
@@ -265,7 +288,7 @@ export default function Header() {
               )}
             </button>
             <Link
-              to="/login"
+              to={userDestination}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border transition-all duration-200 hover:scale-105"
               style={{
                 borderColor: colors.border.light,
@@ -283,9 +306,18 @@ export default function Header() {
                 e.currentTarget.style.color = colors.text.secondary;
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
-              aria-label="User account"
+              aria-label={userAriaLabel}
             >
-              <span className="material-symbols-outlined text-[1.3rem]">person</span>
+              {isAuthenticated ? (
+                <span
+                  className="text-sm font-bold"
+                  style={{ color: colors.primary.DEFAULT }}
+                >
+                  {userInitial}
+                </span>
+              ) : (
+                <span className="material-symbols-outlined text-[1.3rem]">person</span>
+              )}
             </Link>
           </div>
         </div>

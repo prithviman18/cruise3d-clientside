@@ -1,102 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../app/store/authStore';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { getMyOrders } from '../../orders/api';
 import type { Order } from '../../orders/types';
-
-const MOCK_ORDERS: Order[] = [
-  {
-    id: 'order-1',
-    orderNumber: 'CRU-ABC123',
-    status: 'delivered',
-    items: [
-      {
-        id: 'item-1',
-        productId: 'prod-1',
-        productTitle: 'Titanium Gear Set',
-        productImage: 'https://images.unsplash.com/photo-1617038224558-28ad3fb558a7?w=400',
-        selectedFinish: 'Raw Metal Sinter',
-        quantity: 1,
-        priceAtAddition: 450.0,
-      },
-    ],
-    billingAddress: {
-      fullName: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1 (555) 123-4567',
-      addressLine1: '123 Main St',
-      country: 'United States',
-      state: 'California',
-      city: 'San Francisco',
-      zipCode: '94102',
-    },
-    shippingAddress: {
-      fullName: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1 (555) 123-4567',
-      addressLine1: '123 Main St',
-      country: 'United States',
-      state: 'California',
-      city: 'San Francisco',
-      zipCode: '94102',
-    },
-    paymentMethod: 'credit-card',
-    subtotal: 450.0,
-    shipping: 0,
-    tax: 22.5,
-    total: 472.5,
-    createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
-    estimatedDelivery: new Date(Date.now() - 23 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: 'order-2',
-    orderNumber: 'CRU-DEF456',
-    status: 'shipped',
-    items: [
-      {
-        id: 'item-2',
-        productId: 'prod-2',
-        productTitle: 'Carbon Fiber Bracket',
-        productImage: 'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=400',
-        selectedFinish: 'Matte Onyx Black',
-        quantity: 2,
-        priceAtAddition: 180.0,
-      },
-    ],
-    billingAddress: {
-      fullName: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1 (555) 123-4567',
-      addressLine1: '123 Main St',
-      country: 'United States',
-      state: 'California',
-      city: 'San Francisco',
-      zipCode: '94102',
-    },
-    shippingAddress: {
-      fullName: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1 (555) 123-4567',
-      addressLine1: '123 Main St',
-      country: 'United States',
-      state: 'California',
-      city: 'San Francisco',
-      zipCode: '94102',
-    },
-    paymentMethod: 'credit-card',
-    subtotal: 360.0,
-    shipping: 0,
-    tax: 18.0,
-    total: 378.0,
-    createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    estimatedDelivery: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-    trackingNumber: '1Z999AA10123456784',
-    shippingCarrier: 'UPS Ground',
-  },
-];
 
 type ProfileTab = 'account' | 'orders' | 'addresses' | 'settings';
 
@@ -105,6 +13,28 @@ export const UserProfilePage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ProfileTab>('account');
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+
+  useEffect(() => {
+    if (activeTab !== 'orders') return;
+    let cancelled = false;
+    setOrdersLoading(true);
+    getMyOrders()
+      .then((list) => {
+        if (!cancelled) setOrders(list);
+      })
+      .catch(() => {
+        if (!cancelled) setOrders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
 
   const [formData, setFormData] = useState({
     firstName: user?.firstName || '',
@@ -289,7 +219,11 @@ export const UserProfilePage: React.FC = () => {
                   </Link>
                 </div>
 
-                {MOCK_ORDERS.length === 0 ? (
+                {ordersLoading ? (
+                  <div className="bg-surface-container-low rounded-2xl border border-surface-container-highest p-12 text-center text-on-surface-variant">
+                    Loading your orders…
+                  </div>
+                ) : orders.length === 0 ? (
                   <div className="bg-surface-container-low rounded-2xl border border-surface-container-highest p-12 text-center">
                     <span className="material-symbols-outlined text-6xl text-outline mb-4">
                       receipt_long
@@ -302,7 +236,7 @@ export const UserProfilePage: React.FC = () => {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {MOCK_ORDERS.map((order) => (
+                    {orders.map((order) => (
                       <div
                         key={order.id}
                         className="bg-surface-container-low rounded-2xl border border-surface-container-highest p-6"
@@ -321,26 +255,49 @@ export const UserProfilePage: React.FC = () => {
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-4">
-                          <div className="h-16 w-16 rounded-lg bg-surface-container overflow-hidden">
-                            <img
-                              src={order.items[0].productImage}
-                              alt={order.items[0].productTitle}
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                          <div className="flex-1">
-                            <p className="font-medium text-on-surface">{order.items[0].productTitle}</p>
-                            <p className="text-sm text-on-surface-variant">
-                              {order.items.length > 1
-                                ? `${order.items.length} items`
-                                : `Qty: ${order.items[0].quantity}`}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold text-on-surface">${order.total.toFixed(2)}</p>
-                          </div>
-                        </div>
+                        {(() => {
+                          const items = Array.isArray(order.items)
+                            ? order.items
+                            : Array.isArray((order as unknown as Record<string, unknown>).orderItems)
+                            ? ((order as unknown as Record<string, unknown>).orderItems as typeof order.items)
+                            : [];
+                          const firstItem = items[0];
+                          const rawFirst = firstItem as unknown as Record<string, unknown> | undefined;
+                          const image = firstItem?.productImage || (rawFirst?.productImageUrl as string) || '';
+                          const title = firstItem?.productTitle || (rawFirst?.title as string) || 'Order Item';
+                          const totalAmt = order.total ?? (order as unknown as Record<string, number>).totalAmount ?? 0;
+
+                          return (
+                            <div className="flex items-center gap-4">
+                              <div className="h-16 w-16 rounded-lg bg-surface-container overflow-hidden flex-shrink-0">
+                                {image ? (
+                                  <img
+                                    src={image}
+                                    alt={title}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-full w-full flex items-center justify-center text-[10px] text-on-surface-variant">
+                                    No image
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-on-surface truncate">{title}</p>
+                                <p className="text-sm text-on-surface-variant">
+                                  {items.length > 1
+                                    ? `${items.length} items`
+                                    : firstItem
+                                    ? `Qty: ${firstItem.quantity ?? 1}`
+                                    : 'No items'}
+                                </p>
+                              </div>
+                              <div className="text-right flex-shrink-0">
+                                <p className="font-bold text-on-surface">${totalAmt.toFixed(2)}</p>
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         <div className="mt-4 pt-4 border-t border-surface-container-highest flex gap-3">
                           <Link to={`/orders/${order.id}`}>

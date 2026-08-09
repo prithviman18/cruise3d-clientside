@@ -1,90 +1,199 @@
 import { create } from 'zustand';
 import type { CartItem } from './types';
 import type { Product } from '../products/types';
-import { MOCK_PRODUCTS } from '../products/mockData';
+import { getProducts } from '../products/api';
+import { normalizeProducts } from '../products/normalizeProduct';
+import {
+  addToCart as addToCartRequest,
+  clearCart as clearCartRequest,
+  getCart,
+  removeCartItem as removeCartItemRequest,
+  updateCartItem as updateCartItemRequest,
+} from './api';
+
+interface ServerCartItem {
+  id: string;
+  productId: string;
+  productTitle?: string;
+  productImageUrl?: string;
+  price?: number;
+  quantity: number;
+  colorId?: string;
+  priceAtAddition?: number;
+  selectedFinish?: string;
+}
+
+async function hydrateCartItems(serverItems: ServerCartItem[]): Promise<CartItem[]> {
+  if (serverItems.length === 0) return [];
+
+  // Try to enrich each line with full product data (category, material, etc.)
+  // for the cart UI. The /products endpoint is paginated, so a missing match
+  // here is expected when the cart's product isn't on the first page — we
+  // fall back to the data the cart endpoint itself returns.
+  let byId = new Map<string, Product>();
+  try {
+    const productsResponse = await getProducts();
+    const rawList: unknown[] = Array.isArray(productsResponse)
+      ? (productsResponse as unknown[])
+      : ((productsResponse as { items?: unknown[] } | undefined)?.items ?? []);
+    const products: Product[] = normalizeProducts(
+      rawList as Parameters<typeof normalizeProducts>[0]
+    );
+    byId = new Map(products.map((p) => [p.id, p]));
+  } catch {
+    // Ignore — we'll build minimal Product stubs from the cart payload.
+  }
+
+  const result: CartItem[] = [];
+  for (const item of serverItems) {
+    const matched = byId.get(item.productId);
+    const fallback: Product = {
+      id: item.productId,
+      title: item.productTitle ?? 'Product',
+      subtitle: '',
+      description: '',
+      price: item.price ?? item.priceAtAddition ?? 0,
+      category: '',
+      material: '',
+      technology: '',
+      rating: 0,
+      reviewCount: 0,
+      inStock: true,
+      images: item.productImageUrl ? [item.productImageUrl] : [],
+    };
+    const product: Product = matched ?? fallback;
+
+    const cartItem: CartItem = {
+      id: item.id,
+      cartItemId: item.id,
+      product,
+      quantity: item.quantity,
+      selectedFinish: item.selectedFinish,
+      priceAtAddition: item.priceAtAddition ?? item.price ?? product.price,
+    };
+    result.push(cartItem);
+  }
+  return result;
+}
 
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
+  isLoading: boolean;
+  error: string | null;
   openCart: () => void;
   closeCart: () => void;
   toggleCart: () => void;
-  addItem: (product: Product, quantity?: number, selectedFinish?: string) => void;
-  removeItem: (id: string) => void;
-  updateQuantity: (id: string, quantity: number) => void;
-  clearCart: () => void;
+  fetchCart: () => Promise<void>;
+  reset: () => void;
+  addItem: (
+    product: Product,
+    quantity?: number,
+    selectedFinish?: string
+  ) => Promise<void>;
+  removeItem: (id: string) => Promise<void>;
+  updateQuantity: (id: string, quantity: number) => Promise<void>;
+  clearCart: () => Promise<void>;
   getSubtotal: () => number;
   getTotalItems: () => number;
 }
 
-const INITIAL_ITEMS: CartItem[] = [
-  {
-    id: 'cart-item-1',
-    product: MOCK_PRODUCTS[0],
-    quantity: 1,
-    selectedFinish: 'Raw Metal Sinter (Titanium Grade 5)',
-    priceAtAddition: 450.00,
-  },
-  {
-    id: 'cart-item-2',
-    product: MOCK_PRODUCTS[1],
-    quantity: 2,
-    selectedFinish: 'Matte Onyx Black (Carbon Polymer)',
-    priceAtAddition: 180.00,
-  },
-];
-
 export const useCartStore = create<CartState>((set, get) => ({
-  items: INITIAL_ITEMS,
+  items: [],
   isOpen: false,
+  isLoading: false,
+  error: null,
+
   openCart: () => set({ isOpen: true }),
   closeCart: () => set({ isOpen: false }),
   toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
 
-  addItem: (product, quantity = 1, selectedFinish) => {
-    set((state) => {
-      const existingIndex = state.items.findIndex(
-        (i) => i.product.id === product.id && i.selectedFinish === selectedFinish
-      );
+  fetchCart: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const serverItems = (await getCart()) as unknown as ServerCartItem[]; // server fields (price, productTitle) differ from CartItem
+      const items = await hydrateCartItems(serverItems);
+      set({ items });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to load cart.';
+      set({ error: message });
+    } finally {
+      set({ isLoading: false });
+    }
+  },
 
-      if (existingIndex > -1) {
-        const updated = [...state.items];
-        updated[existingIndex].quantity += quantity;
-        return { items: updated, isOpen: true };
-      }
+  reset: () => set({ items: [], error: null }),
 
-      const newItem: CartItem = {
-        id: `cart-${product.id}-${Date.now()}`,
-        product,
+  addItem: async (product, quantity = 1, selectedFinish) => {
+    set({ isLoading: true, error: null });
+    try {
+      await addToCartRequest({
+        productId: product.id,
         quantity,
-        selectedFinish: selectedFinish || product.material,
-        priceAtAddition: product.price,
-      };
-
-      return { items: [...state.items, newItem], isOpen: true };
-    });
+        colorId: undefined,
+        selectedFinish,
+      });
+      await get().fetchCart();
+      set({ isOpen: true });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to add item to cart.';
+      set({ error: message });
+      throw err;
+    } finally {
+      set({ isLoading: false });
+    }
   },
 
-  removeItem: (id) => {
-    set((state) => ({
-      items: state.items.filter((i) => i.id !== id),
-    }));
+  removeItem: async (id) => {
+    set({ isLoading: true, error: null });
+    try {
+      await removeCartItemRequest(id);
+      await get().fetchCart();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to remove item.';
+      set({ error: message });
+      throw err;
+    } finally {
+      set({ isLoading: false });
+    }
   },
 
-  updateQuantity: (id, quantity) => {
+  updateQuantity: async (id, quantity) => {
     if (quantity <= 0) {
-      get().removeItem(id);
+      await get().removeItem(id);
       return;
     }
-
-    set((state) => ({
-      items: state.items.map((item) =>
-        item.id === id ? { ...item, quantity } : item
-      ),
-    }));
+    set({ isLoading: true, error: null });
+    try {
+      await updateCartItemRequest(id, { quantity });
+      await get().fetchCart();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to update quantity.';
+      set({ error: message });
+      throw err;
+    } finally {
+      set({ isLoading: false });
+    }
   },
 
-  clearCart: () => set({ items: [] }),
+  clearCart: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      await clearCartRequest();
+      set({ items: [] });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to clear cart.';
+      set({ error: message });
+      throw err;
+    } finally {
+      set({ isLoading: false });
+    }
+  },
 
   getSubtotal: () => {
     return get().items.reduce(

@@ -1,16 +1,55 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { Product, ProductFilterState } from '../types';
-import { MOCK_PRODUCTS } from '../mockData';
+import { getProducts } from '../api';
 import { ProductGrid } from '../components/ProductGrid';
 import { ProductFilters } from '../components/ProductFilters';
 import { Input } from '../../../components/ui/Input';
+import { Pagination } from '../../../components/ui/Pagination';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
-import { Pagination } from '../../../components/ui/Pagination';
 import { theme } from '../../../styles/theme';
+import { useCartStore } from '../../cart/useCartStore';
+
+function uniqueSorted(values: string[]): string[] {
+  return Array.from(new Set(values.filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b)
+  );
+}
 
 export default function ProductListPage() {
   const { colors, shadows } = theme;
+  const addItem = useCartStore((state) => state.addItem);
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+    getProducts()
+      .then((list) => {
+        if (cancelled) return;
+        setProducts(list);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : 'Failed to load products.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categories = useMemo(() => ['All', ...uniqueSorted(products.map((p) => p.category))], [products]);
+  const materials = useMemo(() => uniqueSorted(products.map((p) => p.material)), [products]);
+  const technologies = useMemo(() => uniqueSorted(products.map((p) => p.technology)), [products]);
 
   // Filter state
   const [filters, setFilters] = useState<ProductFilterState>({
@@ -48,7 +87,7 @@ export default function ProductListPage() {
 
   // Filter & Sort Logic
   const filteredProducts = useMemo(() => {
-    return MOCK_PRODUCTS.filter((prod) => {
+    return products.filter((prod) => {
       // Search
       if (
         filters.search &&
@@ -98,7 +137,7 @@ export default function ProductListPage() {
       if (filters.sortBy === 'newest') return (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0);
       return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
     });
-  }, [filters]);
+  }, [products, filters]);
 
   // Paginated subset
   const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
@@ -107,8 +146,15 @@ export default function ProductListPage() {
     return filteredProducts.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredProducts, currentPage]);
 
-  const handleAddToCart = (product: Product) => {
-    setCartSuccessMessage(`Added "${product.title}" to your cart.`);
+  const handleAddToCart = async (product: Product) => {
+    try {
+      await addItem(product, 1, product.material);
+      setCartSuccessMessage(`Added "${product.title}" to your cart.`);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to add item to cart.';
+      setCartSuccessMessage(message);
+    }
     setTimeout(() => setCartSuccessMessage(null), 3000);
   };
 
@@ -264,6 +310,9 @@ export default function ProductListPage() {
           <div className="hidden md:block md:col-span-1">
             <ProductFilters
               filters={filters}
+              categories={categories}
+              materials={materials}
+              technologies={technologies}
               onFilterChange={(newF) => {
                 setFilters(newF);
                 setCurrentPage(1);
@@ -274,12 +323,38 @@ export default function ProductListPage() {
 
           {/* Product Grid & Pagination Column */}
           <div className="md:col-span-3 space-y-8 flex flex-col justify-between">
-            <ProductGrid
-              products={displayedProducts}
-              onQuickView={(prod) => setSelectedProduct(prod)}
-              onAddToCart={handleAddToCart}
-              onClearFilters={handleResetFilters}
-            />
+            {error ? (
+              <div
+                className="rounded-2xl border p-8 text-center"
+                style={{
+                  backgroundColor: colors.surface.DEFAULT,
+                  borderColor: colors.border.DEFAULT,
+                  color: colors.text.secondary,
+                }}
+              >
+                <p className="text-base font-medium">{error}</p>
+                <p className="text-sm mt-2">
+                  Please try again in a moment.
+                </p>
+              </div>
+            ) : isLoading ? (
+              <div
+                className="rounded-2xl border p-12 text-center"
+                style={{
+                  backgroundColor: colors.surface.DEFAULT,
+                  borderColor: colors.border.DEFAULT,
+                  color: colors.text.secondary,
+                }}
+              >
+                <p className="text-base font-medium">Loading products…</p>
+              </div>
+            ) : (
+              <ProductGrid
+                products={displayedProducts}
+                onAddToCart={handleAddToCart}
+                onClearFilters={handleResetFilters}
+              />
+            )}
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
@@ -327,12 +402,12 @@ export default function ProductListPage() {
       >
         {selectedProduct && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
-            <div 
+            <div
               className="aspect-square rounded-xl overflow-hidden"
               style={{ backgroundColor: colors.surface.container }}
             >
               <img
-                src={selectedProduct.images[0]}
+                src={selectedProduct.images?.[0] ?? 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80'}
                 alt={selectedProduct.title}
                 className="w-full h-full object-cover"
               />
@@ -425,6 +500,9 @@ export default function ProductListPage() {
       >
         <ProductFilters
           filters={filters}
+          categories={categories}
+          materials={materials}
+          technologies={technologies}
           onFilterChange={(newF) => {
             setFilters(newF);
             setCurrentPage(1);

@@ -10,7 +10,7 @@ const links = [
 ]
 
 export default function AdminSidebar() {
-  const { colors, shadows } = theme
+  const { colors } = theme
 
   return (
     <aside 

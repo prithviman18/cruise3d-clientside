@@ -401,7 +401,12 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
 
     void (async () => {
       try {
-        const widgetConfig = await fetchCloudinarySignature('')
+        // Single warm-up: get cloudName/apiKey/folder from the backend. The
+        // response's timestamp/signature are NOT used here — the widget will
+        // call `uploadSignature` again with its own paramsToSign right before
+        // uploading, and we sign THAT request on demand.
+        const widgetConfig = await fetchCloudinarySignature('placeholder')
+        const uploadFolder = widgetConfig.folder || 'cruise3d/products'
 
         const widget = window.cloudinary!.createUploadWidget(
           {
@@ -409,7 +414,11 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
             api_key: widgetConfig.apiKey,
             sources: ['local'],
             multiple: false,
-            folder: widgetConfig.folder,
+            folder: uploadFolder,
+            // Cloudinary calls this just before uploading. Sign exactly the
+            // paramsToSign the widget gives us — do NOT regenerate the
+            // timestamp; the widget's value is what gets hashed on
+            // Cloudinary's side.
             uploadSignature: (callback, paramsToSign) => {
               void (async () => {
                 try {
@@ -419,7 +428,7 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                       .map(([key, value]) => [key, String(value)])
                   ).toString()
 
-                  const signatureResponse = await fetchCloudinarySignature(data, widgetConfig.folder)
+                  const signatureResponse = await fetchCloudinarySignature(data, uploadFolder)
                   callback(signatureResponse.signature)
                 } catch (err) {
                   setError(err instanceof Error ? err.message : 'Failed to load Cloudinary signature.')

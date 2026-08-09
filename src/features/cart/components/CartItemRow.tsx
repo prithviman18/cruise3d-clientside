@@ -9,6 +9,8 @@ export interface CartItemRowProps {
 export const CartItemRow: React.FC<CartItemRowProps> = ({ item }) => {
   const { updateQuantity, removeItem } = useCartStore();
   const lineTotal = item.priceAtAddition * item.quantity;
+  const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80';
+  const imageSrc = item.product.images?.[0] ?? FALLBACK_IMAGE;
 
   return (
     <tr className="border-b border-gray-100 hover:bg-gray-50/50 transition-colors">
@@ -17,7 +19,7 @@ export const CartItemRow: React.FC<CartItemRowProps> = ({ item }) => {
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-xl bg-slate-50 border border-gray-100 flex-shrink-0 overflow-hidden">
             <img
-              src={item.product.images[0]}
+              src={imageSrc}
               alt={item.product.title}
               className="w-full h-full object-cover"
             />

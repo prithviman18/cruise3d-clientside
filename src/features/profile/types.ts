@@ -6,15 +6,23 @@ export interface Profile {
   avatar?: string;
 }
 
-export interface Address {
-  id: string;
+export type AddressId = string;
+
+export interface CreateAddressRequest {
   fullName: string;
-  addressLine1: string;
-  addressLine2?: string;
+  addressLine: string;
   city: string;
   state: string;
-  zipCode: string;
-  country: string;
+  pincode: string;
+}
+
+export interface Address {
+  id: AddressId;
+  fullName: string;
+  addressLine: string;
+  city: string;
+  state: string;
+  pincode: string;
   isDefault: boolean;
 }
 

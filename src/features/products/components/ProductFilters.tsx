@@ -1,18 +1,23 @@
 import React from 'react';
 import type { ProductFilterState } from '../types';
-import { CATEGORIES, MATERIALS, TECHNOLOGIES } from '../mockData';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
 import { theme } from '../../../styles/theme';
 
 export interface ProductFiltersProps {
   filters: ProductFilterState;
+  categories: string[];
+  materials: string[];
+  technologies: string[];
   onFilterChange: (newFilters: ProductFilterState) => void;
   onResetFilters: () => void;
 }
 
 export const ProductFilters: React.FC<ProductFiltersProps> = ({
   filters,
+  categories,
+  materials,
+  technologies,
   onFilterChange,
   onResetFilters,
 }) => {
@@ -84,7 +89,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
           Category
         </h4>
         <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const active = filters.category === cat;
             return (
               <button
@@ -130,7 +135,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
           Manufacturing Tech
         </h4>
         <div className="space-y-2">
-          {TECHNOLOGIES.map((tech) => {
+          {technologies.map((tech) => {
             const checked = filters.technologies.includes(tech);
             return (
               <label 
@@ -165,7 +170,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
           Material Grade
         </h4>
         <div className="space-y-2">
-          {MATERIALS.map((mat) => {
+          {materials.map((mat) => {
             const checked = filters.materials.includes(mat);
             return (
               <label 

@@ -9,6 +9,8 @@ export const CartDrawer: React.FC = () => {
   const subtotal = getSubtotal();
   const { colors, shadows } = theme;
 
+  const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80';
+
   const shipping = subtotal > 150 || subtotal === 0 ? 0 : 20.0;
   const tax = subtotal * 0.05;
   const total = subtotal + shipping + tax;
@@ -121,7 +123,7 @@ export const CartDrawer: React.FC = () => {
                         style={{ backgroundColor: colors.surface.container }}
                       >
                         <img
-                          src={item.product.images[0]}
+                          src={item.product.images?.[0] ?? FALLBACK_IMAGE}
                           alt={item.product.title}
                           className="h-full w-full object-cover"
                         />

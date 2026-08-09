@@ -10,8 +10,7 @@ export const RegisterPage: React.FC = () => {
   const { register, isLoading } = useRegister();
 
   const [formData, setFormData] = useState<RegisterFormData>({
-    firstName: '',
-    lastName: '',
+    name: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -52,8 +51,7 @@ export const RegisterPage: React.FC = () => {
 
     try {
       await register({
-        firstName: formData.firstName,
-        lastName: formData.lastName,
+        name: formData.name.trim(),
         email: formData.email,
         password: formData.password,
         phone: formData.phone || undefined,
@@ -86,30 +84,17 @@ export const RegisterPage: React.FC = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <Input
-                label="First Name"
-                type="text"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleChange}
-                error={errors.firstName}
-                placeholder="John"
-                icon="person"
-                autoComplete="given-name"
-              />
-              <Input
-                label="Last Name"
-                type="text"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleChange}
-                error={errors.lastName}
-                placeholder="Doe"
-                icon="person"
-                autoComplete="family-name"
-              />
-            </div>
+            <Input
+              label="Name"
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              error={errors.name}
+              placeholder="John Doe"
+              icon="person"
+              autoComplete="name"
+            />
 
             <Input
               label="Email"
