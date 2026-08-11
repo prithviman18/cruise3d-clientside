@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
-
 import { createCategory } from '../api'
+import { theme } from '../../../styles/theme'
 
 interface CategoryFormProps {
   onSuccess?: () => void
 }
 
 export default function CategoryForm({ onSuccess }: CategoryFormProps) {
+  const { colors, shadows } = theme
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -55,29 +56,73 @@ export default function CategoryForm({ onSuccess }: CategoryFormProps) {
   }
 
   return (
-    <div className="rounded-[1.5rem] border border-surface-container bg-surface-container-lowest p-6 shadow-[0_4px_20px_rgba(0,0,0,0.04)]">
-      <h3 className="text-lg font-semibold text-on-surface">Add category</h3>
-      <p className="mt-2 text-sm leading-7 text-on-surface-variant">
+    <div 
+      className="rounded-[1.5rem] border p-6"
+      style={{
+        borderColor: colors.border.DEFAULT,
+        backgroundColor: colors.surface.DEFAULT,
+        boxShadow: shadows.DEFAULT,
+      }}
+    >
+      <h3 
+        className="text-lg font-semibold"
+        style={{ color: colors.text.primary }}
+      >
+        Add category
+      </h3>
+      <p 
+        className="mt-2 text-sm leading-7"
+        style={{ color: colors.text.secondary }}
+      >
         Create a new collection category for your products.
       </p>
 
       {error && (
-        <div className="mt-4 rounded-[1rem] border border-error/20 bg-error/10 px-4 py-3 text-sm text-error">
+        <div 
+          className="mt-4 rounded-[1rem] border px-4 py-3 text-sm"
+          style={{
+            borderColor: colors.status.error.DEFAULT,
+            backgroundColor: colors.status.error.light,
+            color: colors.status.error.text,
+          }}
+        >
           {error}
         </div>
       )}
 
       {success && (
-        <div className="mt-4 rounded-[1rem] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
+        <div 
+          className="mt-4 rounded-[1rem] border px-4 py-3 text-sm"
+          style={{
+            borderColor: colors.status.success.DEFAULT,
+            backgroundColor: colors.status.success.light,
+            color: colors.status.success.text,
+          }}
+        >
           {success}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        <label className="block text-sm font-medium text-on-surface">
+        <label 
+          className="block text-sm font-medium"
+          style={{ color: colors.text.primary }}
+        >
           Category name *
           <input
-            className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none focus:border-primary"
+            className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+            style={{
+              borderColor: colors.border.DEFAULT,
+              backgroundColor: colors.surface.low,
+              color: colors.text.primary,
+              transition: 'all 0.2s',
+            }}
+            onFocus={(e) => {
+              e.currentTarget.style.borderColor = colors.border.focus
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.borderColor = colors.border.DEFAULT
+            }}
             placeholder="Miniatures"
             value={name}
             onChange={(event) => handleNameChange(event.target.value)}
@@ -85,22 +130,57 @@ export default function CategoryForm({ onSuccess }: CategoryFormProps) {
           />
         </label>
 
-        <label className="block text-sm font-medium text-on-surface">
+        <label 
+          className="block text-sm font-medium"
+          style={{ color: colors.text.primary }}
+        >
           Slug *
           <input
-            className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none focus:border-primary"
+            className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+            style={{
+              borderColor: colors.border.DEFAULT,
+              backgroundColor: colors.surface.low,
+              color: colors.text.primary,
+              transition: 'all 0.2s',
+            }}
+            onFocus={(e) => {
+              e.currentTarget.style.borderColor = colors.border.focus
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.borderColor = colors.border.DEFAULT
+            }}
             placeholder="miniatures"
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
             required
           />
-          <p className="mt-1 text-xs text-on-surface-variant">URL-friendly identifier (e.g., /products/miniatures)</p>
+          <p 
+            className="mt-1 text-xs"
+            style={{ color: colors.text.secondary }}
+          >
+            URL-friendly identifier (e.g., /products/miniatures)
+          </p>
         </label>
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-4 w-full rounded-[1rem] bg-primary px-4 py-3 text-sm font-semibold text-on-primary transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-70"
+          className="mt-4 w-full rounded-[1rem] px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70"
+          style={{
+            backgroundColor: colors.primary.DEFAULT,
+            color: colors.text.inverted,
+            transition: 'all 0.2s',
+          }}
+          onMouseEnter={(e) => {
+            if (!e.currentTarget.disabled) {
+              e.currentTarget.style.backgroundColor = colors.primary.dark
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!e.currentTarget.disabled) {
+              e.currentTarget.style.backgroundColor = colors.primary.DEFAULT
+            }
+          }}
         >
           {isSubmitting ? 'Creating...' : 'Create category'}
         </button>

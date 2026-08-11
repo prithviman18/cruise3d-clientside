@@ -17,16 +17,6 @@ interface AuthState {
   updateUser: (user: Partial<User>) => void;
 }
 
-const MOCK_USER: User = {
-  id: 'user-1',
-  email: 'john.doe@example.com',
-  firstName: 'John',
-  lastName: 'Doe',
-  phone: '+1 (555) 123-4567',
-  role: 'customer',
-  createdAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
-};
-
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -81,9 +71,3 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
-
-// Mock login function for demo purposes
-export const mockLogin = () => {
-  const store = useAuthStore.getState();
-  store.login(MOCK_USER, 'mock-token-12345');
-};

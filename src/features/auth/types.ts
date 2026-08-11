@@ -16,15 +16,17 @@ export interface LoginCredentials {
 }
 
 export interface RegisterData {
-  firstName: string;
-  lastName: string;
+  name: string;
   email: string;
   password: string;
   phone?: string;
 }
 
 export interface AuthResponse {
-  user: User;
   token: string;
   refreshToken?: string;
+  name: string;
+  email: string;
+  role: 'customer' | 'admin';
+  phone?: string;
 }

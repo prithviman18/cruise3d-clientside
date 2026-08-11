@@ -1,101 +1,147 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
+import { getMyOrderById } from '../api';
 import {
   type Order,
+  type OrderStatus,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_COLORS,
   ORDER_STATUS_TIMELINE,
 } from '../types';
 
-const MOCK_ORDER: Order = {
-  id: 'order-12345',
-  orderNumber: 'CRU-ABC123',
-  status: 'printing',
-  items: [
-    {
-      id: 'item-1',
-      productId: 'prod-1',
-      productTitle: 'Titanium Gear Set',
-      productImage: 'https://images.unsplash.com/photo-1617038224558-28ad3fb558a7?w=400',
-      selectedFinish: 'Raw Metal Sinter (Titanium Grade 5)',
-      quantity: 1,
-      priceAtAddition: 450.0,
-    },
-    {
-      id: 'item-2',
-      productId: 'prod-2',
-      productTitle: 'Carbon Fiber Bracket',
-      productImage: 'https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=400',
-      selectedFinish: 'Matte Onyx Black (Carbon Polymer)',
-      quantity: 2,
-      priceAtAddition: 180.0,
-    },
-  ],
-  billingAddress: {
-    fullName: 'John Doe',
-    email: 'john.doe@example.com',
-    phone: '+1 (555) 123-4567',
-    addressLine1: '123 Main Street',
-    addressLine2: 'Apt 4B',
-    country: 'United States',
-    state: 'California',
-    city: 'San Francisco',
-    zipCode: '94102',
-  },
-  shippingAddress: {
-    fullName: 'John Doe',
-    email: 'john.doe@example.com',
-    phone: '+1 (555) 123-4567',
-    addressLine1: '456 Oak Avenue',
-    country: 'United States',
-    state: 'California',
-    city: 'San Francisco',
-    zipCode: '94103',
-  },
-  paymentMethod: 'credit-card',
-  subtotal: 810.0,
-  shipping: 0,
-  tax: 40.5,
-  total: 850.5,
-  createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-  updatedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-  estimatedDelivery: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-  trackingNumber: '1Z999AA10123456784',
-  shippingCarrier: 'UPS Ground',
-};
-
 export const OrderDetailPage: React.FC = () => {
   const location = useLocation();
-  const order: Order = location.state?.order || MOCK_ORDER;
+  const { orderId } = useParams<{ orderId: string }>();
+  const passedOrder = (location.state as { order?: Order } | null)?.order;
 
-  const currentStatusIndex = ORDER_STATUS_TIMELINE.indexOf(order.status);
+  const [order, setOrder] = useState<Order | null>(passedOrder ?? null);
+  const [isLoading, setIsLoading] = useState(!passedOrder);
+  const [error, setError] = useState<string | null>(null);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  useEffect(() => {
+    if (passedOrder) {
+      setOrder(passedOrder);
+      setIsLoading(false);
+      return;
+    }
+    if (!orderId) {
+      setError('Order not found.');
+      setIsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+    getMyOrderById(orderId)
+      .then((fetched) => {
+        if (!cancelled) setOrder(fetched);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : 'Failed to load order.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId, passedOrder]);
+
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-surface px-6 py-24 flex items-center justify-center">
+        <p className="text-base font-medium text-on-surface-variant">
+          Loading order…
+        </p>
+      </main>
+    );
+  }
+
+  if (!order) {
+    return (
+      <main className="min-h-screen bg-surface px-6 py-12">
+        <div className="mx-auto max-w-container-max text-center">
+          <h1 className="text-3xl font-bold text-on-surface">Order not found</h1>
+          <p className="mt-2 text-on-surface-variant">
+            {error ?? 'We could not find this order.'}
+          </p>
+          <Link
+            to="/orders"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary-container"
+          >
+            <span className="material-symbols-outlined text-base">arrow_back</span>
+            Back to orders
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const statusKey = (order.status?.toLowerCase() ?? 'placed') as OrderStatus;
+  const statusLabel = ORDER_STATUS_LABELS[statusKey] ?? order.status ?? 'Order Placed';
+  const statusColor = ORDER_STATUS_COLORS[statusKey] ?? 'bg-surface-container text-on-surface border-surface-container-highest';
+  const currentStatusIndex = ORDER_STATUS_TIMELINE.indexOf(statusKey) !== -1
+    ? ORDER_STATUS_TIMELINE.indexOf(statusKey)
+    : 0;
+
+  const items = Array.isArray(order.items)
+    ? order.items
+    : Array.isArray((order as unknown as Record<string, unknown>).orderItems)
+    ? ((order as unknown as Record<string, unknown>).orderItems as Order['items'])
+    : [];
+
+  const subtotal = order.subtotal ?? (order as unknown as Record<string, number>).subtotal ?? 0;
+  const shipping = order.shipping ?? (order as unknown as Record<string, number>).shippingCharge ?? 0;
+  const tax = order.tax ?? 0;
+  const total = order.total ?? (order as unknown as Record<string, number>).totalAmount ?? 0;
+
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
   };
 
-  const formatAddress = (address: Order['billingAddress']) => {
+  const formatAddress = (address?: Order['billingAddress'] | Order['shippingAddress']) => {
+    if (!address) {
+      return <p className="text-sm text-on-surface-variant">No address provided</p>;
+    }
+    const raw = address as unknown as Record<string, string>;
+    const fullName = address.fullName || raw.name || '';
+    const line1 = address.addressLine1 || raw.addressLine || '';
+    const line2 = address.addressLine2 || raw.addressLine2 || '';
+    const city = address.city || raw.city || '';
+    const state = address.state || raw.state || '';
+    const zip = address.zipCode || raw.zipCode || raw.pincode || '';
+    const country = address.country || raw.country || '';
+
     return (
       <address className="not-italic">
-        <p className="font-medium text-on-surface">{address.fullName}</p>
-        <p className="text-on-surface-variant text-sm">{address.addressLine1}</p>
-        {address.addressLine2 && (
-          <p className="text-on-surface-variant text-sm">{address.addressLine2}</p>
+        {fullName && <p className="font-medium text-on-surface">{fullName}</p>}
+        {line1 && <p className="text-on-surface-variant text-sm">{line1}</p>}
+        {line2 && <p className="text-on-surface-variant text-sm">{line2}</p>}
+        {(city || state || zip) && (
+          <p className="text-on-surface-variant text-sm">
+            {city}{city && state ? ', ' : ''}{state} {zip}
+          </p>
         )}
-        <p className="text-on-surface-variant text-sm">
-          {address.city}, {address.state} {address.zipCode}
-        </p>
-        <p className="text-on-surface-variant text-sm">{address.country}</p>
+        {country && <p className="text-on-surface-variant text-sm">{country}</p>}
       </address>
     );
   };
 
-  const getPaymentMethodLabel = (method: string) => {
+  const getPaymentMethodLabel = (method?: string) => {
     switch (method) {
       case 'credit-card':
         return 'Credit / Debit Card';
@@ -104,7 +150,7 @@ export const OrderDetailPage: React.FC = () => {
       case 'cod':
         return 'Cash on Delivery';
       default:
-        return method;
+        return method || 'Online Payment';
     }
   };
 
@@ -125,13 +171,13 @@ export const OrderDetailPage: React.FC = () => {
           <div>
             <h1 className="text-3xl font-bold text-on-surface">Order Details</h1>
             <p className="text-on-surface-variant mt-1">
-              Order #{order.orderNumber}
+              Order #{order.orderNumber || order.id}
             </p>
           </div>
           <span
-            className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold border ${ORDER_STATUS_COLORS[order.status]}`}
+            className={`inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold border ${statusColor}`}
           >
-            {ORDER_STATUS_LABELS[order.status]}
+            {statusLabel}
           </span>
         </div>
 
@@ -216,7 +262,7 @@ export const OrderDetailPage: React.FC = () => {
           <div className="md:hidden">
             <div className="flex items-center justify-between mb-4">
               <span className="text-sm font-semibold text-on-surface">
-                {ORDER_STATUS_LABELS[order.status]}
+                {statusLabel}
               </span>
               <span className="text-sm text-on-surface-variant">
                 Step {currentStatusIndex + 1} of {ORDER_STATUS_TIMELINE.length}
@@ -258,31 +304,54 @@ export const OrderDetailPage: React.FC = () => {
                 <h2 className="text-lg font-semibold text-on-surface">Order Items</h2>
               </div>
               <div className="divide-y divide-surface-container-highest">
-                {order.items.map((item) => (
-                  <div key={item.id} className="p-6 flex gap-4">
-                    <div className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-surface-container">
-                      <img
-                        src={item.productImage}
-                        alt={item.productTitle}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-on-surface">{item.productTitle}</h3>
-                      <p className="text-sm text-on-surface-variant mt-1">
-                        {item.selectedFinish}
-                      </p>
-                      <div className="flex items-center justify-between mt-3">
-                        <span className="text-sm text-on-surface-variant">
-                          Qty: {item.quantity}
-                        </span>
-                        <span className="font-bold text-on-surface">
-                          ${(item.priceAtAddition * item.quantity).toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
+                {items.length === 0 ? (
+                  <div className="p-6 text-on-surface-variant text-sm">
+                    No items found for this order.
                   </div>
-                ))}
+                ) : (
+                  items.map((item, idx) => {
+                    const raw = item as unknown as Record<string, unknown>;
+                    const image = item.productImage || (raw.productImageUrl as string) || '';
+                    const title = item.productTitle || (raw.title as string) || 'Product';
+                    const finish = item.selectedFinish || (raw.colorName as string);
+                    const price = item.priceAtAddition ?? (raw.priceAtPurchase as number) ?? (raw.price as number) ?? 0;
+                    const quantity = item.quantity ?? 1;
+
+                    return (
+                      <div key={item.id || item.productId || idx} className="p-6 flex gap-4">
+                        <div className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-surface-container">
+                          {image ? (
+                            <img
+                              src={image}
+                              alt={title}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="h-full w-full flex items-center justify-center text-xs text-on-surface-variant">
+                              No Image
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-on-surface">{title}</h3>
+                          {finish && (
+                            <p className="text-sm text-on-surface-variant mt-1">
+                              {finish}
+                            </p>
+                          )}
+                          <div className="flex items-center justify-between mt-3">
+                            <span className="text-sm text-on-surface-variant">
+                              Qty: {quantity}
+                            </span>
+                            <span className="font-bold text-on-surface">
+                              ${(price * quantity).toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 
@@ -300,9 +369,11 @@ export const OrderDetailPage: React.FC = () => {
                   <p className="text-sm text-on-surface-variant">
                     Tracking: <span className="font-mono text-on-surface">{order.trackingNumber}</span>
                   </p>
-                  <p className="text-sm text-on-surface-variant">
-                    Carrier: {order.shippingCarrier}
-                  </p>
+                  {order.shippingCarrier && (
+                    <p className="text-sm text-on-surface-variant">
+                      Carrier: {order.shippingCarrier}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -345,25 +416,25 @@ export const OrderDetailPage: React.FC = () => {
               <div className="space-y-2 pt-4 border-t border-surface-container-highest">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant">Subtotal</span>
-                  <span className="font-medium text-on-surface">${order.subtotal.toFixed(2)}</span>
+                  <span className="font-medium text-on-surface">${subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant">Shipping</span>
                   <span className="font-medium text-on-surface">
-                    {order.shipping === 0 ? (
+                    {shipping === 0 ? (
                       <span className="text-tertiary font-bold">FREE</span>
                     ) : (
-                      `$${order.shipping.toFixed(2)}`
+                      `$${shipping.toFixed(2)}`
                     )}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-on-surface-variant">Tax</span>
-                  <span className="font-medium text-on-surface">${order.tax.toFixed(2)}</span>
+                  <span className="font-medium text-on-surface">${tax.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-surface-container-highest text-base font-bold">
                   <span className="text-on-surface">Total</span>
-                  <span className="text-primary text-xl">${order.total.toFixed(2)}</span>
+                  <span className="text-primary text-xl">${total.toFixed(2)}</span>
                 </div>
               </div>
 

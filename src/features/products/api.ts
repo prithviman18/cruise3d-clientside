@@ -1,6 +1,7 @@
 import axiosClient from '@/api/axiosClient';
 import type { PaginatedResponse } from '@/types/api';
 
+import { normalizeProduct, normalizeProducts } from './normalizeProduct';
 import type { Product } from './types';
 
 export interface ProductColorInput {
@@ -61,20 +62,33 @@ export type ProductUpsertPayload = ProductCreatePayload;
 
 export type ProductListResponse = PaginatedResponse<Product> | Product[];
 
+function unwrapList<T>(response: unknown): T[] {
+  if (Array.isArray(response)) return response as T[];
+  const maybePaginated = response as { items?: T[] } | undefined;
+  if (maybePaginated && Array.isArray(maybePaginated.items)) {
+    return maybePaginated.items;
+  }
+  return [];
+}
+
 export async function getProducts(params?: ProductQueryParams) {
-  return axiosClient.get<ProductListResponse>('/products', { params });
+  const response = await axiosClient.get<unknown>('/products', { params });
+  return normalizeProducts(unwrapList(response));
 }
 
 export async function getFeaturedProducts() {
-  return axiosClient.get<Product[]>('/products/featured');
+  const response = await axiosClient.get<unknown>('/products/featured');
+  return normalizeProducts(unwrapList(response));
 }
 
 export async function getBestsellers() {
-  return axiosClient.get<Product[]>('/products/bestsellers');
+  const response = await axiosClient.get<unknown>('/products/bestsellers');
+  return normalizeProducts(unwrapList(response));
 }
 
 export async function getProductById(id: string) {
-  return axiosClient.get<Product>(`/products/${id}`);
+  const response = await axiosClient.get<unknown>(`/products/${id}`);
+  return normalizeProduct(response as Parameters<typeof normalizeProduct>[0]);
 }
 
 export async function createProduct(payload: ProductCreatePayload) {

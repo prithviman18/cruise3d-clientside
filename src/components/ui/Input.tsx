@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { clsx } from 'clsx';
+import { theme } from '../../styles/theme';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -25,6 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
+    const { colors } = theme;
     const inputId = id || React.useId();
     const helperId = `${inputId}-helper`;
     const errorId = `${inputId}-error`;
@@ -34,10 +36,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className={clsx(
-              'text-sm font-medium transition-colors duration-200 select-none cursor-pointer',
-              disabled ? 'text-gray-400' : 'text-gray-700'
-            )}
+            className="text-sm font-medium transition-colors duration-200 select-none cursor-pointer"
+            style={{
+              color: disabled ? colors.text.tertiary : colors.text.primary,
+            }}
           >
             {label}
           </label>
@@ -46,10 +48,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         <div className="relative flex items-center w-full">
           {icon && iconPosition === 'left' && (
             <span
-              className={clsx(
-                'material-symbols-outlined absolute left-3 select-none text-[1.25rem] pointer-events-none',
-                error ? 'text-red-400' : disabled ? 'text-gray-300' : 'text-gray-400'
-              )}
+              className="material-symbols-outlined absolute left-3 select-none text-[1.25rem] pointer-events-none"
+              style={{
+                color: error ? colors.status.error.DEFAULT : disabled ? colors.text.tertiary : colors.text.secondary,
+              }}
             >
               {icon}
             </span>
@@ -62,23 +64,38 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             aria-describedby={clsx(helperText && helperId, error && errorId) || undefined}
             className={clsx(
-              'w-full px-3.5 py-2 text-sm bg-white border rounded-lg shadow-xs outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-offset-0 disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200 disabled:shadow-none placeholder-gray-400',
+              'w-full px-3.5 py-2 text-sm rounded-lg border outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-offset-0 disabled:shadow-none placeholder-gray-400',
               icon && iconPosition === 'left' && 'pl-10',
               icon && iconPosition === 'right' && 'pr-10',
-              error
-                ? 'border-red-300 text-red-900 focus-visible:border-red-500 focus-visible:ring-red-500/20 focus-visible:ring-2'
-                : 'border-gray-300 text-gray-900 hover:border-gray-400 focus-visible:border-blue-500 focus-visible:ring-blue-500/20 focus-visible:ring-2',
               className
             )}
+            style={{
+              backgroundColor: disabled ? colors.surface.low : colors.surface.DEFAULT,
+              color: disabled ? colors.text.secondary : colors.text.primary,
+              borderColor: error ? colors.status.error.DEFAULT : disabled ? colors.border.light : colors.border.DEFAULT,
+              boxShadow: 'none',
+            }}
+            onFocus={(e) => {
+              if (!disabled && !error) {
+                e.currentTarget.style.borderColor = colors.border.focus;
+                e.currentTarget.style.boxShadow = `0 0 0 2px ${colors.surface.tint}`;
+              }
+            }}
+            onBlur={(e) => {
+              if (!disabled && !error) {
+                e.currentTarget.style.borderColor = colors.border.DEFAULT;
+                e.currentTarget.style.boxShadow = 'none';
+              }
+            }}
             {...props}
           />
 
           {icon && iconPosition === 'right' && (
             <span
-              className={clsx(
-                'material-symbols-outlined absolute right-3 select-none text-[1.25rem] pointer-events-none',
-                error ? 'text-red-400' : disabled ? 'text-gray-300' : 'text-gray-400'
-              )}
+              className="material-symbols-outlined absolute right-3 select-none text-[1.25rem] pointer-events-none"
+              style={{
+                color: error ? colors.status.error.DEFAULT : disabled ? colors.text.tertiary : colors.text.secondary,
+              }}
             >
               {icon}
             </span>
@@ -86,13 +103,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         </div>
 
         {error && (
-          <p id={errorId} role="alert" className="text-xs text-red-600 font-medium">
+          <p 
+            id={errorId} 
+            role="alert" 
+            className="text-xs font-medium"
+            style={{ color: colors.status.error.DEFAULT }}
+          >
             {error}
           </p>
         )}
 
         {!error && helperText && (
-          <p id={helperId} className="text-xs text-gray-500">
+          <p 
+            id={helperId} 
+            className="text-xs"
+            style={{ color: colors.text.secondary }}
+          >
             {helperText}
           </p>
         )}

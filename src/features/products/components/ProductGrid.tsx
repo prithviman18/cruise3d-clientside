@@ -7,7 +7,6 @@ import { Button } from '../../../components/ui/Button';
 export interface ProductGridProps {
   products: Product[];
   isLoading?: boolean;
-  onQuickView?: (product: Product) => void;
   onAddToCart?: (product: Product) => void;
   onClearFilters?: () => void;
 }
@@ -15,7 +14,6 @@ export interface ProductGridProps {
 export const ProductGrid: React.FC<ProductGridProps> = ({
   products,
   isLoading = false,
-  onQuickView,
   onAddToCart,
   onClearFilters,
 }) => {
@@ -53,7 +51,6 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         <ProductCard
           key={product.id}
           product={product}
-          onQuickView={onQuickView}
           onAddToCart={onAddToCart}
         />
       ))}

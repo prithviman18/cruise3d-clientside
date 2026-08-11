@@ -15,13 +15,35 @@ import AdminProductsPage from '../../features/admin/pages/AdminProductsPage'
 import AdminOrdersPage from '../../features/admin/pages/AdminOrdersPage'
 import AdminCategoriesPage from '../../features/admin/pages/AdminCategoriesPage'
 import AdminTestimonialsPage from '../../features/admin/pages/AdminTestimonialsPage'
+import ProtectedRoute from './ProtectedRoute'
+import AdminRoute from './AdminRoute'
+import { theme } from '../../styles/theme'
 
 function PlaceholderPage({ title }: { title: string }) {
+  const { colors, shadows } = theme
+
   return (
     <main className="px-6 py-24">
-      <div className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-12 shadow-sm shadow-slate-900/5">
-        <h1 className="text-3xl font-semibold text-slate-900">{title}</h1>
-        <p className="mt-4 text-slate-600">This page is not implemented yet.</p>
+      <div 
+        className="mx-auto max-w-4xl rounded-3xl border p-12 shadow-sm"
+        style={{
+          borderColor: colors.border.DEFAULT,
+          backgroundColor: colors.surface.DEFAULT,
+          boxShadow: shadows.sm,
+        }}
+      >
+        <h1 
+          className="text-3xl font-semibold"
+          style={{ color: colors.text.primary }}
+        >
+          {title}
+        </h1>
+        <p 
+          className="mt-4"
+          style={{ color: colors.text.secondary }}
+        >
+          This page is not implemented yet.
+        </p>
       </div>
     </main>
   )
@@ -37,24 +59,115 @@ export default function AppRouter() {
           <Route path="products" element={<ProductListPage />} />
           <Route path="products/:productId" element={<ProductDetailPage />} />
           <Route path="cart" element={<CartPage />} />
-          <Route path="checkout" element={<CheckoutPage />} />
+          <Route
+            path="checkout"
+            element={
+              <ProtectedRoute>
+                <CheckoutPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
-          <Route path="profile" element={<UserProfilePage />} />
-          <Route path="orders" element={<PlaceholderPage title="Order History" />} />
-          <Route path="orders/:orderId" element={<OrderDetailPage />} />
+          <Route
+            path="profile"
+            element={
+              <ProtectedRoute>
+                <UserProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="orders"
+            element={
+              <ProtectedRoute>
+                <PlaceholderPage title="Order History" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="orders/:orderId"
+            element={
+              <ProtectedRoute>
+                <OrderDetailPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="testimonials" element={<PlaceholderPage title="Testimonials" />} />
           <Route path="wishlist" element={<PlaceholderPage title="Wishlist" />} />
 
-          <Route path="admin" element={<AdminDashboardPage />} />
-          <Route path="admin/products" element={<AdminProductsPage />} />
-          <Route path="admin/products/new" element={<AdminProductsPage />} />
-          <Route path="admin/products/:productId/edit" element={<AdminProductsPage />} />
-          <Route path="admin/orders" element={<AdminOrdersPage />} />
-          <Route path="admin/categories" element={<AdminCategoriesPage />} />
-          <Route path="admin/customers" element={<PlaceholderPage title="Customer Management" />} />
-          <Route path="admin/testimonials" element={<AdminTestimonialsPage />} />
-          <Route path="admin/newsletter" element={<PlaceholderPage title="Newsletter Subscribers" />} />
+          <Route
+            path="admin"
+            element={
+              <AdminRoute>
+                <AdminDashboardPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/products"
+            element={
+              <AdminRoute>
+                <AdminProductsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/products/new"
+            element={
+              <AdminRoute>
+                <AdminProductsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/products/:productId/edit"
+            element={
+              <AdminRoute>
+                <AdminProductsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/orders"
+            element={
+              <AdminRoute>
+                <AdminOrdersPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/categories"
+            element={
+              <AdminRoute>
+                <AdminCategoriesPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/customers"
+            element={
+              <AdminRoute>
+                <PlaceholderPage title="Customer Management" />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/testimonials"
+            element={
+              <AdminRoute>
+                <AdminTestimonialsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="admin/newsletter"
+            element={
+              <AdminRoute>
+                <PlaceholderPage title="Newsletter Subscribers" />
+              </AdminRoute>
+            }
+          />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

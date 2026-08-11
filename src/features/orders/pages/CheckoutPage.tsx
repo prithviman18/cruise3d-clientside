@@ -4,11 +4,13 @@ import { useCartStore } from '../../cart/useCartStore';
 import { CheckoutStepper, type CheckoutStep } from '../components/CheckoutStepper';
 import { Input } from '../../../components/ui/Input';
 import { Button } from '../../../components/ui/Button';
+import { createRazorpayOrder, verifyPayment, getMyOrders } from '../api';
+import { createAddress } from '../../profile/api';
+import type { AddressId, CreateAddressRequest } from '../../profile/types';
 import type {
   BillingAddress,
   ShippingAddress,
   PaymentMethod,
-  Order,
 } from '../types';
 
 const initialBillingAddress: BillingAddress = {
@@ -37,7 +39,8 @@ const US_STATES = [
 
 export const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
-  const { items, getSubtotal, clearCart } = useCartStore();
+  const { items, getSubtotal } = useCartStore();
+  const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80';
 
   const [currentStep, setCurrentStep] = useState<CheckoutStep>('billing');
   const [completedSteps, setCompletedSteps] = useState<CheckoutStep[]>([]);
@@ -47,6 +50,8 @@ export const CheckoutPage: React.FC = () => {
   const [sameAsBilling, setSameAsBilling] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('credit-card');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [checkoutAddressId, setCheckoutAddressId] = useState<AddressId>('');
+  const [paymentStage, setPaymentStage] = useState<'idle' | 'creating-order' | 'opening-checkout' | 'verifying' | 'failed'>('idle');
 
   const subtotal = getSubtotal();
   const shipping = subtotal > 150 || subtotal === 0 ? 0 : 20.0;
@@ -54,6 +59,44 @@ export const CheckoutPage: React.FC = () => {
   const total = subtotal + shipping + tax;
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const getCheckoutAddress = (): BillingAddress | ShippingAddress =>
+    sameAsBilling ? billingAddress : shippingAddress;
+
+  const buildCreateAddressPayload = (
+    address: BillingAddress | ShippingAddress
+  ): CreateAddressRequest => ({
+    fullName: address.fullName.trim(),
+    addressLine: [address.addressLine1.trim(), address.addressLine2?.trim()]
+      .filter(Boolean)
+      .join(', '),
+    city: address.city.trim(),
+    state: address.state.trim(),
+    pincode: address.zipCode.trim(),
+  });
+
+  const getErrorMessage = (error: unknown, fallback: string) => {
+    if (typeof error === 'object' && error !== null) {
+      const typedError = error as {
+        message?: string;
+        response?: {
+          data?: {
+            message?: string;
+            error?: string;
+          };
+        };
+      };
+
+      return (
+        typedError.response?.data?.message ||
+        typedError.response?.data?.error ||
+        typedError.message ||
+        fallback
+      );
+    }
+
+    return fallback;
+  };
 
   const validateBillingAddress = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -103,9 +146,6 @@ export const CheckoutPage: React.FC = () => {
       setCurrentStep('summary');
     } else if (currentStep === 'summary') {
       addCompletedStep('summary');
-      setCurrentStep('payment');
-    } else if (currentStep === 'payment') {
-      addCompletedStep('payment');
       placeOrder();
     }
   };
@@ -117,41 +157,143 @@ export const CheckoutPage: React.FC = () => {
   };
 
   const placeOrder = async () => {
+    // Prevent duplicate submissions
+    if (isProcessing) return;
+
+    if (!items || items.length === 0) {
+      setErrors((prev) => ({ ...prev, submit: 'Your cart is empty.' }));
+      return;
+    }
+
     setIsProcessing(true);
+    setErrors((prev) => ({ ...prev, submit: '' }));
+    setCheckoutAddressId('');
 
-    // Simulate order processing
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      const checkoutAddress = getCheckoutAddress();
+      const createAddressPayload = buildCreateAddressPayload(checkoutAddress);
 
-    // Create order
-    const order: Order = {
-      id: `order-${Date.now()}`,
-      orderNumber: `CRU-${Date.now().toString(36).toUpperCase()}`,
-      status: 'placed',
-      items: items.map((item) => ({
-        id: item.id,
-        productId: item.product.id,
-        productTitle: item.product.title,
-        productImage: item.product.images[0],
-        selectedFinish: item.selectedFinish,
-        quantity: item.quantity,
-        priceAtAddition: item.priceAtAddition,
-      })),
-      billingAddress,
-      shippingAddress: sameAsBilling ? billingAddress : shippingAddress,
-      paymentMethod,
-      subtotal,
-      shipping,
-      tax,
-      total,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      estimatedDelivery: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    };
+      setPaymentStage('creating-order');
+      const createdAddress = await createAddress(createAddressPayload);
 
-    // Clear cart and navigate to confirmation
-    clearCart();
-    navigate(`/orders/${order.id}`, { state: { order } });
-    setIsProcessing(false);
+      if (!createdAddress?.id) {
+        throw new Error('Address creation failed. Missing address id from backend.');
+      }
+
+      setCheckoutAddressId(createdAddress.id);
+      const currentAddressId = createdAddress.id;
+      const persistedAddressId = checkoutAddressId;
+
+      if (persistedAddressId && persistedAddressId !== currentAddressId) {
+        throw new Error('Checkout address id mismatch. Please retry checkout.');
+      }
+
+      // 1) Create Razorpay order on backend for every payment method
+      const razorResp = await createRazorpayOrder({ addressId: currentAddressId });
+      setPaymentStage('opening-checkout');
+
+      const { key, orderId, amount, currency } = razorResp;
+
+      if (!key || !orderId) {
+        throw new Error('Payment initialization failed. Missing payment gateway configuration.');
+      }
+
+      // Load Razorpay SDK once
+      await new Promise<void>((resolve, reject) => {
+        if (typeof (window as any).Razorpay !== 'undefined') return resolve();
+        const script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('Failed to load payment gateway. Please check your network.'));
+        document.body.appendChild(script);
+      });
+
+      // Prepare options
+      const options: any = {
+        key,
+        amount,
+        currency,
+        order_id: orderId,
+        name: 'Cruise3D',
+        description: 'Order Checkout',
+        handler: async (response: any) => {
+          // Called when payment succeeds in the Razorpay popup
+          setIsProcessing(true);
+          setPaymentStage('verifying');
+          try {
+            if (
+              !response?.razorpay_order_id ||
+              !response?.razorpay_payment_id ||
+              !response?.razorpay_signature
+            ) {
+              throw new Error('Incomplete payment response received from gateway.');
+            }
+
+            if (!currentAddressId.trim()) {
+              throw new Error('Address id is missing. Payment verification was stopped.');
+            }
+
+            const verifyPayload = {
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              addressId: currentAddressId,
+            };
+
+            // 3) Verify payment with backend
+            const verifiedOrder = await verifyPayment(verifyPayload);
+
+            // Backend verification succeeded. Refresh cart and orders, navigate to success.
+            // Clear local cart state immediately
+            useCartStore.getState().reset();
+            // Refresh cart from backend to reflect server-side state
+            await useCartStore.getState().fetchCart();
+
+            // Trigger a refresh of orders (best-effort)
+            try {
+              await getMyOrders();
+            } catch {}
+
+            // Navigate to order detail / success page
+            navigate(`/orders/${verifiedOrder.id}`, { state: { order: verifiedOrder } });
+
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Payment verification failed.';
+            setErrors((prev) => ({ ...prev, submit: message }));
+            setPaymentStage('failed');
+          } finally {
+            setIsProcessing(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            // User closed the checkout popup
+            setIsProcessing(false);
+            setPaymentStage('idle');
+            setErrors((prev) => ({ ...prev, submit: 'Payment window was closed. You can retry.' }));
+          },
+        },
+      };
+
+      // Create instance and attach failure handler
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on('payment.failed', (resp: any) => {
+        const msg = resp?.error?.description || 'Payment failed. Please try another method.';
+        setErrors((prev) => ({ ...prev, submit: msg }));
+        setPaymentStage('failed');
+        setIsProcessing(false);
+      });
+
+      // Open checkout
+      rzp.open();
+
+    } catch (error) {
+      const message = getErrorMessage(error, 'Failed to start payment. Please try again.');
+      setErrors((prev) => ({ ...prev, submit: message }));
+      setPaymentStage('failed');
+      setIsProcessing(false);
+    }
   };
 
   const handleStepClick = (step: CheckoutStep) => {
@@ -357,7 +499,7 @@ export const CheckoutPage: React.FC = () => {
           >
             <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-surface-container">
               <img
-                src={item.product.images[0]}
+                src={item.product.images?.[0] ?? FALLBACK_IMAGE}
                 alt={item.product.title}
                 className="h-full w-full object-cover"
               />
@@ -503,6 +645,48 @@ export const CheckoutPage: React.FC = () => {
     </div>
   );
 
+  const paymentFlowSteps = [
+    {
+      key: 'creating-order',
+      label: 'Create Razorpay order',
+      description:
+        'Your checkout details are sent to the backend and a payment order is created.',
+    },
+    {
+      key: 'opening-checkout',
+      label: 'Open Razorpay checkout',
+      description:
+        'The Razorpay popup opens with the amount and order ID from the backend.',
+    },
+    {
+      key: 'verifying',
+      label: 'Verify payment on the server',
+      description:
+        'After a successful payment, the signature is verified before the order is confirmed.',
+    },
+    {
+      key: 'idle',
+      label: 'Finished or retry',
+      description: 'If payment is closed or fails, you can retry from this step.',
+    },
+  ] as const;
+
+  const paymentStageLabel = {
+    idle: 'Ready',
+    'creating-order': 'Creating order',
+    'opening-checkout': 'Opening checkout',
+    verifying: 'Verifying payment',
+    failed: 'Payment needs retry',
+  }[paymentStage];
+
+  const paymentStageDescription = {
+    idle: 'Start payment to create a Razorpay order and open the checkout popup.',
+    'creating-order': 'Sending checkout data to the backend right now.',
+    'opening-checkout': 'Waiting for the Razorpay popup to appear.',
+    verifying: 'Payment succeeded in the popup and the backend is confirming it.',
+    failed: 'The last payment attempt did not complete. Check the message above and try again.',
+  }[paymentStage];
+
   return (
     <main className="min-h-screen bg-surface px-6 py-12">
       <div className="mx-auto max-w-container-max">
@@ -561,32 +745,94 @@ export const CheckoutPage: React.FC = () => {
               </div>
             )}
 
-            {/* Order Summary */}
+            {/* Summary + Payment */}
             {currentStep === 'summary' && (
-              <div className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-highest">
-                {renderOrderSummary()}
-              </div>
-            )}
-
-            {/* Payment */}
-            {currentStep === 'payment' && (
               <div className="bg-surface-container-low rounded-2xl p-6 border border-surface-container-highest space-y-6">
+                <div className="rounded-2xl border border-surface-container-highest bg-surface p-4">
+                  {renderOrderSummary()}
+                </div>
+
+                <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-primary">Payment flow</p>
+                      <h4 className="text-base font-bold text-on-surface">
+                        Order summary then Razorpay opens immediately
+                      </h4>
+                    </div>
+                    <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-on-surface-variant border border-surface-container-highest">
+                      {paymentStageLabel}
+                    </span>
+                  </div>
+
+                  <p className="text-sm text-on-surface-variant">{paymentStageDescription}</p>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {paymentFlowSteps.map((step) => {
+                      const isActive = step.key === paymentStage;
+                      const isComplete =
+                        (paymentStage === 'verifying' && step.key !== 'idle') ||
+                        (paymentStage === 'failed' && step.key === 'idle');
+
+                      return (
+                        <div
+                          key={step.key}
+                          className={`rounded-xl border p-3 transition-colors ${
+                            isActive
+                              ? 'border-primary bg-surface'
+                              : isComplete
+                              ? 'border-emerald-200 bg-emerald-50'
+                              : 'border-surface-container-highest bg-surface'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                                isActive
+                                  ? 'bg-primary text-on-primary'
+                                  : isComplete
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-surface-container-highest text-on-surface-variant'
+                              }`}
+                            >
+                              {isComplete
+                                ? '✓'
+                                : step.key === 'idle'
+                                ? paymentFlowSteps.length
+                                : paymentFlowSteps.findIndex((item) => item.key === step.key) + 1}
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-on-surface">{step.label}</p>
+                              <p className="text-xs text-on-surface-variant mt-1">{step.description}</p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {renderPaymentMethod()}
               </div>
             )}
 
             {/* Navigation Buttons */}
             <div className="flex items-center justify-between gap-4">
+              {errors.submit && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex-1">
+                  {errors.submit}
+                </div>
+              )}
               {currentStep !== 'billing' && (
                 <Button
                   variant="outline"
                   onClick={() => {
-                    const currentIndex = ['billing', 'shipping', 'summary', 'payment'].indexOf(
+                    const currentIndex = ['billing', 'shipping', 'summary'].indexOf(
                       currentStep
                     );
                     if (currentIndex > 0) {
                       setCurrentStep(
-                        ['billing', 'shipping', 'summary', 'payment'][
+                        ['billing', 'shipping', 'summary'][
                           currentIndex - 1
                         ] as CheckoutStep
                       );
@@ -605,10 +851,10 @@ export const CheckoutPage: React.FC = () => {
                 isLoading={isProcessing}
                 className="min-w-[180px]"
               >
-                {currentStep === 'payment' ? (
+                {currentStep === 'summary' ? (
                   <>
-                    Place Order
-                    <span className="material-symbols-outlined">check</span>
+                    Pay with Razorpay
+                    <span className="material-symbols-outlined">arrow_forward</span>
                   </>
                 ) : (
                   <>
@@ -631,7 +877,7 @@ export const CheckoutPage: React.FC = () => {
                   <div key={item.id} className="flex gap-3">
                     <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-surface-container">
                       <img
-                        src={item.product.images[0]}
+                        src={item.product.images?.[0] ?? FALLBACK_IMAGE}
                         alt={item.product.title}
                         className="h-full w-full object-cover"
                       />

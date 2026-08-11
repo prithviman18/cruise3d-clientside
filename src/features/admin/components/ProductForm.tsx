@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-
 import { getCategories } from '@/features/categories/api'
 import type { Category } from '@/features/categories/types'
 import {
@@ -12,6 +11,7 @@ import {
 } from '@/features/products/api'
 import { fetchCloudinarySignature } from '../api'
 import type { AdminProduct } from '../types'
+import { theme } from '../../../styles/theme'
 
 declare global {
   interface Window {
@@ -267,6 +267,7 @@ function buildImagePayload(images: ImageRow[]): ProductImageInput[] {
 }
 
 export default function ProductForm({ editingProduct, onSuccess, onCancel }: ProductFormProps) {
+  const { colors, shadows } = theme
   const [form, setForm] = useState<FormState>(() => getInitialState(editingProduct ?? null))
   const [categories, setCategories] = useState<Category[]>([])
   const [isLoadingCategories, setIsLoadingCategories] = useState(true)
@@ -400,7 +401,12 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
 
     void (async () => {
       try {
-        const widgetConfig = await fetchCloudinarySignature('')
+        // Single warm-up: get cloudName/apiKey/folder from the backend. The
+        // response's timestamp/signature are NOT used here — the widget will
+        // call `uploadSignature` again with its own paramsToSign right before
+        // uploading, and we sign THAT request on demand.
+        const widgetConfig = await fetchCloudinarySignature('placeholder')
+        const uploadFolder = widgetConfig.folder || 'cruise3d/products'
 
         const widget = window.cloudinary!.createUploadWidget(
           {
@@ -408,7 +414,11 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
             api_key: widgetConfig.apiKey,
             sources: ['local'],
             multiple: false,
-            folder: widgetConfig.folder,
+            folder: uploadFolder,
+            // Cloudinary calls this just before uploading. Sign exactly the
+            // paramsToSign the widget gives us — do NOT regenerate the
+            // timestamp; the widget's value is what gets hashed on
+            // Cloudinary's side.
             uploadSignature: (callback, paramsToSign) => {
               void (async () => {
                 try {
@@ -418,7 +428,7 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                       .map(([key, value]) => [key, String(value)])
                   ).toString()
 
-                  const signatureResponse = await fetchCloudinarySignature(data, widgetConfig.folder)
+                  const signatureResponse = await fetchCloudinarySignature(data, uploadFolder)
                   callback(signatureResponse.signature)
                 } catch (err) {
                   setError(err instanceof Error ? err.message : 'Failed to load Cloudinary signature.')
@@ -559,14 +569,25 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
   return (
     <div
       id="admin-product-form"
-      className="rounded-[1.5rem] border border-surface-container bg-surface-container-lowest p-6 shadow-[0_4px_20px_rgba(0,0,0,0.04)]"
+      className="rounded-[1.5rem] border p-6"
+      style={{
+        borderColor: colors.border.DEFAULT,
+        backgroundColor: colors.surface.DEFAULT,
+        boxShadow: shadows.DEFAULT,
+      }}
     >
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-on-surface">
+          <h3 
+            className="text-lg font-semibold"
+            style={{ color: colors.text.primary }}
+          >
             {isEditing ? 'Edit product' : 'Add product'}
           </h3>
-          <p className="mt-2 text-sm leading-7 text-on-surface-variant">
+          <p 
+            className="mt-2 text-sm leading-7"
+            style={{ color: colors.text.secondary }}
+          >
             {isEditing
               ? 'Update the product details below.'
               : 'Create a catalog item with the fields required by the API.'}
@@ -576,7 +597,18 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           <button
             type="button"
             onClick={handleCancel}
-            className="rounded-lg border border-surface-container px-4 py-2 text-sm font-medium text-on-surface hover:bg-surface-container"
+            className="rounded-lg border px-4 py-2 text-sm font-medium transition"
+            style={{
+              borderColor: colors.border.DEFAULT,
+              color: colors.text.primary,
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = colors.surface.low
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent'
+            }}
           >
             Cancel
           </button>
@@ -584,13 +616,27 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
       </div>
 
       {error && (
-        <div className="mt-5 rounded-[1rem] border border-error/20 bg-error/10 px-4 py-3 text-sm text-error">
+        <div 
+          className="mt-5 rounded-[1rem] border px-4 py-3 text-sm"
+          style={{
+            borderColor: colors.status.error.DEFAULT,
+            backgroundColor: colors.status.error.light,
+            color: colors.status.error.text,
+          }}
+        >
           {error}
         </div>
       )}
 
       {success && (
-        <div className="mt-5 rounded-[1rem] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
+        <div 
+          className="mt-5 rounded-[1rem] border px-4 py-3 text-sm"
+          style={{
+            borderColor: colors.status.success.DEFAULT,
+            backgroundColor: colors.status.success.light,
+            color: colors.status.success.text,
+          }}
+        >
           {success}
         </div>
       )}
@@ -598,10 +644,25 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
       <form className="mt-6 space-y-6" onSubmit={handleSubmit}>
         <section className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Title *
               <input
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.title}
                 onChange={(event) => updateField('title', event.target.value)}
                 placeholder="3D Printed Phone Stand"
@@ -609,10 +670,25 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
               />
             </label>
 
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               SKU *
               <input
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.sku}
                 onChange={(event) => updateField('sku', event.target.value)}
                 placeholder="PHONE-STAND-001"
@@ -622,13 +698,28 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Price *
               <input
                 type="number"
                 step="0.01"
                 min="0"
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.price}
                 onChange={(event) => updateField('price', event.target.value)}
                 placeholder="499.99"
@@ -636,22 +727,52 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
               />
             </label>
 
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Stock
               <input
                 type="number"
                 min="0"
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.stock}
                 onChange={(event) => updateField('stock', event.target.value)}
                 placeholder="25"
               />
             </label>
 
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Category
               <select
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.categoryId}
                 onChange={(event) => updateField('categoryId', event.target.value)}
                 disabled={isLoadingCategories}
@@ -664,15 +785,35 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                 ))}
               </select>
               {selectedCategoryLabel ? (
-                <p className="mt-2 text-xs text-on-surface-variant">Selected: {selectedCategoryLabel}</p>
+                <p 
+                  className="mt-2 text-xs"
+                  style={{ color: colors.text.secondary }}
+                >
+                  Selected: {selectedCategoryLabel}
+                </p>
               ) : null}
             </label>
           </div>
 
-          <label className="block text-sm font-medium text-on-surface">
+          <label 
+            className="block text-sm font-medium"
+            style={{ color: colors.text.primary }}
+          >
             Description
             <textarea
-              className="mt-2 min-h-28 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+              className="mt-2 min-h-28 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+              style={{
+                borderColor: colors.border.DEFAULT,
+                backgroundColor: colors.surface.low,
+                color: colors.text.primary,
+                transition: 'all 0.2s',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = colors.border.focus
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = colors.border.DEFAULT
+              }}
               value={form.description}
               onChange={(event) => updateField('description', event.target.value)}
               placeholder="Adjustable stand for desk use"
@@ -680,32 +821,77 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           </label>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Material
               <input
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.material}
                 onChange={(event) => updateField('material', event.target.value)}
                 placeholder="PLA"
               />
             </label>
 
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Weight in grams
               <input
                 type="number"
                 min="0"
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.weightGrams}
                 onChange={(event) => updateField('weightGrams', event.target.value)}
                 placeholder="120"
               />
             </label>
 
-            <label className="block text-sm font-medium text-on-surface">
+            <label 
+              className="block text-sm font-medium"
+              style={{ color: colors.text.primary }}
+            >
               Dimensions
               <input
-                className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.low,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.focus
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = colors.border.DEFAULT
+                }}
                 value={form.dimensions}
                 onChange={(event) => updateField('dimensions', event.target.value)}
                 placeholder="12x8x10 cm"
@@ -713,10 +899,25 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
             </label>
           </div>
 
-          <label className="block text-sm font-medium text-on-surface">
+          <label 
+            className="block text-sm font-medium"
+            style={{ color: colors.text.primary }}
+          >
             Estimated delivery
             <input
-              className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+              className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+              style={{
+                borderColor: colors.border.DEFAULT,
+                backgroundColor: colors.surface.low,
+                color: colors.text.primary,
+                transition: 'all 0.2s',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = colors.border.focus
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = colors.border.DEFAULT
+              }}
               value={form.estimatedDelivery}
               onChange={(event) => updateField('estimatedDelivery', event.target.value)}
               placeholder="5-7 days"
@@ -724,16 +925,33 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           </label>
         </section>
 
-        <section className="space-y-4 rounded-[1.25rem] border border-surface-container bg-surface-container-low p-4">
+        <section 
+          className="space-y-4 rounded-[1.25rem] border p-4"
+          style={{
+            borderColor: colors.border.DEFAULT,
+            backgroundColor: colors.surface.low,
+          }}
+        >
           <div>
-            <h4 className="text-sm font-semibold uppercase tracking-[0.24em] text-primary">Colors</h4>
-            <p className="mt-2 text-sm text-on-surface-variant">
+            <h4 
+              className="text-sm font-semibold uppercase tracking-[0.24em]"
+              style={{ color: colors.primary.DEFAULT }}
+            >
+              Colors
+            </h4>
+            <p 
+              className="mt-2 text-sm"
+              style={{ color: colors.text.secondary }}
+            >
               Choose a fixed default color or provide multiple custom color variants.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2 text-sm text-on-surface">
+            <label 
+              className="flex items-center gap-2 text-sm"
+              style={{ color: colors.text.primary }}
+            >
               <input
                 type="radio"
                 name="colorType"
@@ -743,7 +961,10 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
               Fixed color
             </label>
 
-            <label className="flex items-center gap-2 text-sm text-on-surface">
+            <label 
+              className="flex items-center gap-2 text-sm"
+              style={{ color: colors.text.primary }}
+            >
               <input
                 type="radio"
                 name="colorType"
@@ -756,20 +977,50 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
 
           {form.colorType === 'fixed' ? (
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="block text-sm font-medium text-on-surface">
+              <label 
+                className="block text-sm font-medium"
+                style={{ color: colors.text.primary }}
+              >
                 Default color name *
                 <input
-                  className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-lowest px-4 py-3 text-sm outline-none transition focus:border-primary"
+                  className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                  style={{
+                    borderColor: colors.border.DEFAULT,
+                    backgroundColor: colors.surface.DEFAULT,
+                    color: colors.text.primary,
+                    transition: 'all 0.2s',
+                  }}
+                  onFocus={(e) => {
+                    e.currentTarget.style.borderColor = colors.border.focus
+                  }}
+                  onBlur={(e) => {
+                    e.currentTarget.style.borderColor = colors.border.DEFAULT
+                  }}
                   value={form.defaultColorName}
                   onChange={(event) => updateField('defaultColorName', event.target.value)}
                   placeholder="Matte Black"
                 />
               </label>
 
-              <label className="block text-sm font-medium text-on-surface">
+              <label 
+                className="block text-sm font-medium"
+                style={{ color: colors.text.primary }}
+              >
                 Default color hex
                 <input
-                  className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-lowest px-4 py-3 text-sm outline-none transition focus:border-primary"
+                  className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                  style={{
+                    borderColor: colors.border.DEFAULT,
+                    backgroundColor: colors.surface.DEFAULT,
+                    color: colors.text.primary,
+                    transition: 'all 0.2s',
+                  }}
+                  onFocus={(e) => {
+                    e.currentTarget.style.borderColor = colors.border.focus
+                  }}
+                  onBlur={(e) => {
+                    e.currentTarget.style.borderColor = colors.border.DEFAULT
+                  }}
                   value={form.defaultColorHex}
                   onChange={(event) => updateField('defaultColorHex', event.target.value)}
                   placeholder="#000000"
@@ -779,44 +1030,111 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           ) : (
             <div className="space-y-4">
               {form.colors.map((color, index) => (
-                <div key={`color-${index}`} className="grid gap-3 rounded-[1rem] border border-surface-container bg-surface-container-lowest p-4 md:grid-cols-4">
-                  <label className="block text-sm font-medium text-on-surface md:col-span-2">
+                <div 
+                  key={`color-${index}`} 
+                  className="grid gap-3 rounded-[1rem] border p-4 md:grid-cols-4"
+                  style={{
+                    borderColor: colors.border.DEFAULT,
+                    backgroundColor: colors.surface.DEFAULT,
+                  }}
+                >
+                  <label 
+                    className="block text-sm font-medium md:col-span-2"
+                    style={{ color: colors.text.primary }}
+                  >
                     Color name *
                     <input
-                      className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                      className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        backgroundColor: colors.surface.low,
+                        color: colors.text.primary,
+                        transition: 'all 0.2s',
+                      }}
+                      onFocus={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.focus
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.DEFAULT
+                      }}
                       value={color.colorName}
                       onChange={(event) => updateColorRow(index, 'colorName', event.target.value)}
                       placeholder="Red"
                     />
                   </label>
 
-                  <label className="block text-sm font-medium text-on-surface">
+                  <label 
+                    className="block text-sm font-medium"
+                    style={{ color: colors.text.primary }}
+                  >
                     Color hex *
                     <input
-                      className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                      className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        backgroundColor: colors.surface.low,
+                        color: colors.text.primary,
+                        transition: 'all 0.2s',
+                      }}
+                      onFocus={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.focus
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.DEFAULT
+                      }}
                       value={color.colorHex}
                       onChange={(event) => updateColorRow(index, 'colorHex', event.target.value)}
                       placeholder="#FF0000"
                     />
                   </label>
 
-                  <label className="block text-sm font-medium text-on-surface">
+                  <label 
+                    className="block text-sm font-medium"
+                    style={{ color: colors.text.primary }}
+                  >
                     Stock override
                     <input
                       type="number"
                       min="0"
-                      className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                      className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        backgroundColor: colors.surface.low,
+                        color: colors.text.primary,
+                        transition: 'all 0.2s',
+                      }}
+                      onFocus={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.focus
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.DEFAULT
+                      }}
                       value={color.stockOverride}
                       onChange={(event) => updateColorRow(index, 'stockOverride', event.target.value)}
                       placeholder="10"
                     />
                   </label>
 
-                  <label className="block text-sm font-medium text-on-surface">
+                  <label 
+                    className="block text-sm font-medium"
+                    style={{ color: colors.text.primary }}
+                  >
                     Sort order
                     <input
                       type="number"
-                      className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                      className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        backgroundColor: colors.surface.low,
+                        color: colors.text.primary,
+                        transition: 'all 0.2s',
+                      }}
+                      onFocus={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.focus
+                      }}
+                      onBlur={(e) => {
+                        e.currentTarget.style.borderColor = colors.border.DEFAULT
+                      }}
                       value={color.sortOrder}
                       onChange={(event) => updateColorRow(index, 'sortOrder', event.target.value)}
                       placeholder="0"
@@ -826,7 +1144,18 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                   <div className="md:col-span-4 flex justify-end">
                     <button
                       type="button"
-                      className="rounded-[1rem] border border-surface-container px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-container"
+                      className="rounded-[1rem] border px-4 py-2 text-sm font-medium transition"
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        color: colors.text.primary,
+                        transition: 'all 0.2s',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = colors.surface.low
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = 'transparent'
+                      }}
                       onClick={() => removeColorRow(index)}
                       disabled={form.colors.length === 1}
                     >
@@ -837,7 +1166,18 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
               ))}
               <button
                 type="button"
-                className="rounded-[1rem] border border-surface-container px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-container"
+                className="rounded-[1rem] border px-4 py-2 text-sm font-medium transition"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  color: colors.text.primary,
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = colors.surface.low
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'transparent'
+                }}
                 onClick={addColorRow}
               >
                 Add color
@@ -846,17 +1186,42 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           )}
         </section>
 
-        <section className="space-y-4 rounded-[1.25rem] border border-surface-container bg-surface-container-low p-4">
+        <section 
+          className="space-y-4 rounded-[1.25rem] border p-4"
+          style={{
+            borderColor: colors.border.DEFAULT,
+            backgroundColor: colors.surface.low,
+          }}
+        >
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h4 className="text-sm font-semibold uppercase tracking-[0.24em] text-primary">Images</h4>
-              <p className="mt-2 text-sm text-on-surface-variant">
+              <h4 
+                className="text-sm font-semibold uppercase tracking-[0.24em]"
+                style={{ color: colors.primary.DEFAULT }}
+              >
+                Images
+              </h4>
+              <p 
+                className="mt-2 text-sm"
+                style={{ color: colors.text.secondary }}
+              >
                 Upload gallery images from your device. Mark one as primary to control the main thumbnail customers see.
               </p>
             </div>
             <button
               type="button"
-              className="rounded-[1rem] border border-surface-container px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-container"
+              className="rounded-[1rem] border px-4 py-2 text-sm font-medium transition"
+              style={{
+                borderColor: colors.border.DEFAULT,
+                color: colors.text.primary,
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = colors.surface.low
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
               onClick={addImageRow}
             >
               Add image
@@ -867,19 +1232,46 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
             {form.images.map((image, index) => (
               <div
                 key={`image-${index}`}
-                className="grid gap-3 rounded-[1rem] border border-surface-container bg-surface-container-lowest p-4 md:grid-cols-6"
+                className="grid gap-3 rounded-[1rem] border p-4 md:grid-cols-6"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.DEFAULT,
+                }}
               >
                 <div className="md:col-span-4 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-sm font-medium text-on-surface">Product image *</div>
-                      <p className="mt-1 text-xs text-on-surface-variant">
+                      <div 
+                        className="text-sm font-medium"
+                        style={{ color: colors.text.primary }}
+                      >
+                        Product image *
+                      </div>
+                      <p 
+                        className="mt-1 text-xs"
+                        style={{ color: colors.text.secondary }}
+                      >
                         Upload from device. Cloudinary returns the secure URL automatically.
                       </p>
                     </div>
                     <button
                       type="button"
-                      className="rounded-[1rem] border border-surface-container px-4 py-2 text-xs font-medium text-on-surface transition hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-60"
+                      className="rounded-[1rem] border px-4 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60"
+                      style={{
+                        borderColor: colors.border.DEFAULT,
+                        color: colors.text.primary,
+                        transition: 'all 0.2s',
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!e.currentTarget.disabled) {
+                          e.currentTarget.style.backgroundColor = colors.surface.low
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!e.currentTarget.disabled) {
+                          e.currentTarget.style.backgroundColor = 'transparent'
+                        }
+                      }}
                       onClick={() => uploadImageFromCloudinary(index)}
                       disabled={uploadingImageIndex === index}
                     >
@@ -887,8 +1279,17 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-3 rounded-[1rem] border border-dashed border-surface-container bg-surface-container-low px-4 py-3">
-                    <div className="h-14 w-14 overflow-hidden rounded-xl bg-surface-container-lowest">
+                  <div 
+                    className="flex items-center gap-3 rounded-[1rem] border border-dashed px-4 py-3"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      backgroundColor: colors.surface.low,
+                    }}
+                  >
+                    <div 
+                      className="h-14 w-14 overflow-hidden rounded-xl"
+                      style={{ backgroundColor: colors.surface.DEFAULT }}
+                    >
                       <img
                         src={image.url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=200&q=80'}
                         alt="Product preview"
@@ -896,28 +1297,52 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-on-surface">
+                      <div 
+                        className="text-sm font-medium"
+                        style={{ color: colors.text.primary }}
+                      >
                         {image.url ? 'Image uploaded' : 'No image uploaded yet'}
                       </div>
-                      <div className="truncate text-xs text-on-surface-variant">
+                      <div 
+                        className="truncate text-xs"
+                        style={{ color: colors.text.secondary }}
+                      >
                         {image.url || 'Choose a file from your device to add it here.'}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <label className="block text-sm font-medium text-on-surface md:col-span-1">
+                <label 
+                  className="block text-sm font-medium md:col-span-1"
+                  style={{ color: colors.text.primary }}
+                >
                   Sort order
                   <input
                     type="number"
-                    className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                    className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      backgroundColor: colors.surface.low,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.focus
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.DEFAULT
+                    }}
                     value={image.sortOrder}
                     onChange={(event) => updateImageRow(index, 'sortOrder', event.target.value)}
                     placeholder="0"
                   />
                 </label>
 
-                <label className="flex items-center gap-2 text-sm text-on-surface md:col-span-1 md:justify-end md:pt-9">
+                <label 
+                  className="flex items-center gap-2 text-sm md:col-span-1 md:justify-end md:pt-9"
+                  style={{ color: colors.text.primary }}
+                >
                   <input
                     type="checkbox"
                     checked={image.isPrimary}
@@ -926,10 +1351,25 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                   Primary
                 </label>
 
-                <label className="block text-sm font-medium text-on-surface md:col-span-4">
+                <label 
+                  className="block text-sm font-medium md:col-span-4"
+                  style={{ color: colors.text.primary }}
+                >
                   Product color ID
                   <input
-                    className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                    className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      backgroundColor: colors.surface.low,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.focus
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.DEFAULT
+                    }}
                     value={image.productColorId}
                     onChange={(event) => updateImageRow(index, 'productColorId', event.target.value)}
                     placeholder="Optional color variant ID"
@@ -939,7 +1379,18 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                 <div className="md:col-span-2 flex justify-end md:items-end">
                   <button
                     type="button"
-                    className="rounded-[1rem] border border-surface-container px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-container"
+                    className="rounded-[1rem] border px-4 py-2 text-sm font-medium transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = colors.surface.low
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent'
+                    }}
                     onClick={() => removeImageRow(index)}
                     disabled={form.images.length === 1}
                   >
@@ -951,17 +1402,42 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
           </div>
         </section>
 
-        <section className="space-y-4 rounded-[1.25rem] border border-surface-container bg-surface-container-low p-4">
+        <section 
+          className="space-y-4 rounded-[1.25rem] border p-4"
+          style={{
+            borderColor: colors.border.DEFAULT,
+            backgroundColor: colors.surface.low,
+          }}
+        >
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h4 className="text-sm font-semibold uppercase tracking-[0.24em] text-primary">Specs</h4>
-              <p className="mt-2 text-sm text-on-surface-variant">
+              <h4 
+                className="text-sm font-semibold uppercase tracking-[0.24em]"
+                style={{ color: colors.primary.DEFAULT }}
+              >
+                Specs
+              </h4>
+              <p 
+                className="mt-2 text-sm"
+                style={{ color: colors.text.secondary }}
+              >
                 Add technical specs that match the backend spec list.
               </p>
             </div>
             <button
               type="button"
-              className="rounded-[1rem] border border-surface-container px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-container"
+              className="rounded-[1rem] border px-4 py-2 text-sm font-medium transition"
+              style={{
+                borderColor: colors.border.DEFAULT,
+                color: colors.text.primary,
+                transition: 'all 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = colors.surface.low
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+              }}
               onClick={addSpecRow}
             >
               Add spec
@@ -970,32 +1446,84 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
 
           <div className="space-y-3">
             {form.specs.map((spec, index) => (
-              <div key={`spec-${index}`} className="grid gap-3 rounded-[1rem] border border-surface-container bg-surface-container-lowest p-4 md:grid-cols-4">
-                <label className="block text-sm font-medium text-on-surface md:col-span-2">
+              <div 
+                key={`spec-${index}`} 
+                className="grid gap-3 rounded-[1rem] border p-4 md:grid-cols-4"
+                style={{
+                  borderColor: colors.border.DEFAULT,
+                  backgroundColor: colors.surface.DEFAULT,
+                }}
+              >
+                <label 
+                  className="block text-sm font-medium md:col-span-2"
+                  style={{ color: colors.text.primary }}
+                >
                   Spec key
                   <input
-                    className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                    className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      backgroundColor: colors.surface.low,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.focus
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.DEFAULT
+                    }}
                     value={spec.specKey}
                     onChange={(event) => updateSpecRow(index, 'specKey', event.target.value)}
                     placeholder="Layer Height"
                   />
                 </label>
 
-                <label className="block text-sm font-medium text-on-surface md:col-span-1">
+                <label 
+                  className="block text-sm font-medium md:col-span-1"
+                  style={{ color: colors.text.primary }}
+                >
                   Spec value
                   <input
-                    className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                    className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      backgroundColor: colors.surface.low,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.focus
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.DEFAULT
+                    }}
                     value={spec.specValue}
                     onChange={(event) => updateSpecRow(index, 'specValue', event.target.value)}
                     placeholder="0.2 mm"
                   />
                 </label>
 
-                <label className="block text-sm font-medium text-on-surface md:col-span-1">
+                <label 
+                  className="block text-sm font-medium md:col-span-1"
+                  style={{ color: colors.text.primary }}
+                >
                   Sort order
                   <input
                     type="number"
-                    className="mt-2 w-full rounded-[1rem] border border-surface-container bg-surface-container-low px-4 py-3 text-sm outline-none transition focus:border-primary"
+                    className="mt-2 w-full rounded-[1rem] border px-4 py-3 text-sm outline-none transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      backgroundColor: colors.surface.low,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onFocus={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.focus
+                    }}
+                    onBlur={(e) => {
+                      e.currentTarget.style.borderColor = colors.border.DEFAULT
+                    }}
                     value={spec.sortOrder}
                     onChange={(event) => updateSpecRow(index, 'sortOrder', event.target.value)}
                     placeholder="0"
@@ -1005,7 +1533,18 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
                 <div className="md:col-span-4 flex justify-end">
                   <button
                     type="button"
-                    className="rounded-[1rem] border border-surface-container px-4 py-2 text-sm font-medium text-on-surface transition hover:bg-surface-container"
+                    className="rounded-[1rem] border px-4 py-2 text-sm font-medium transition"
+                    style={{
+                      borderColor: colors.border.DEFAULT,
+                      color: colors.text.primary,
+                      transition: 'all 0.2s',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = colors.surface.low
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent'
+                    }}
                     onClick={() => removeSpecRow(index)}
                     disabled={form.specs.length === 1}
                   >
@@ -1018,7 +1557,10 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
         </section>
 
         <section className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-sm text-on-surface">
+          <label 
+            className="flex items-center gap-2 text-sm"
+            style={{ color: colors.text.primary }}
+          >
             <input
               type="checkbox"
               checked={form.isFeatured}
@@ -1027,7 +1569,10 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
             Featured product
           </label>
 
-          <label className="flex items-center gap-2 text-sm text-on-surface">
+          <label 
+            className="flex items-center gap-2 text-sm"
+            style={{ color: colors.text.primary }}
+          >
             <input
               type="checkbox"
               checked={form.isBestseller}
@@ -1036,7 +1581,10 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
             Bestseller
           </label>
 
-          <label className="flex items-center gap-2 text-sm text-on-surface">
+          <label 
+            className="flex items-center gap-2 text-sm"
+            style={{ color: colors.text.primary }}
+          >
             <input
               type="checkbox"
               checked={form.isActive}
@@ -1048,7 +1596,22 @@ export default function ProductForm({ editingProduct, onSuccess, onCancel }: Pro
 
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center rounded-[1rem] bg-primary px-4 py-3 text-sm font-semibold text-on-primary transition hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-70"
+          className="inline-flex w-full items-center justify-center rounded-[1rem] px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70"
+          style={{
+            backgroundColor: colors.primary.DEFAULT,
+            color: colors.text.inverted,
+            transition: 'all 0.2s',
+          }}
+          onMouseEnter={(e) => {
+            if (!e.currentTarget.disabled) {
+              e.currentTarget.style.backgroundColor = colors.primary.dark
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!e.currentTarget.disabled) {
+              e.currentTarget.style.backgroundColor = colors.primary.DEFAULT
+            }
+          }}
           disabled={isSubmitting}
         >
           {isSubmitting

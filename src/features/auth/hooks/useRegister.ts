@@ -3,7 +3,23 @@ import { useCallback, useState } from 'react';
 import { useAuthStore } from '@/app/store/authStore';
 
 import { register as registerRequest } from '../api';
-import type { RegisterData } from '../types';
+import type { AuthResponse, RegisterData, User } from '../types';
+
+function mapAuthResponseToUser(response: AuthResponse): User {
+  const trimmedName = response.name.trim();
+  const [firstName, ...rest] = trimmedName.split(/\s+/);
+  const lastName = rest.join(' ');
+
+  return {
+    id: response.email,
+    email: response.email,
+    firstName: firstName || trimmedName,
+    lastName,
+    phone: response.phone,
+    role: response.role,
+    createdAt: new Date().toISOString(),
+  };
+}
 
 export function useRegister() {
   const loginSession = useAuthStore((state) => state.login);
@@ -17,7 +33,7 @@ export function useRegister() {
 
       try {
         const response = await registerRequest(data);
-        loginSession(response.user, response.token, response.refreshToken ?? null);
+        loginSession(mapAuthResponseToUser(response), response.token, response.refreshToken ?? null);
         return response;
       } catch (err) {
         const message =

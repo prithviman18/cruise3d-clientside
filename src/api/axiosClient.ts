@@ -66,11 +66,11 @@ axiosClient.interceptors.response.use(
   },
   (error: AxiosError) => {
     if (error.response?.status === 401 && typeof window !== 'undefined') {
+      // Soft dispatch: let the AuthProvider clear the auth state and let
+      // route guards (ProtectedRoute) handle the redirect. Avoid forcing
+      // a hard navigation here so the user is not kicked out mid-action.
       localStorage.removeItem('accessToken');
-
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
-      }
+      window.dispatchEvent(new CustomEvent('auth:logout'));
     }
 
     return Promise.reject(error);
